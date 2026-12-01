@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOn, isBirthday } from "@/lib/birthdays";
+import { ageOn, birthdayFromTitle, isBirthday } from "@/lib/birthdays";
 
 describe("birthdays", () => {
   it("matches month and day in any year", () => {
@@ -15,5 +15,15 @@ describe("birthdays", () => {
   it("gives the age only when the year is known", () => {
     expect(ageOn("2006-12-01", "2026-12-01")).toBe(20);
     expect(ageOn("1800-12-01", "2026-12-01")).toBeNull();
+  });
+  it("reads birthdays from calendar titles, not birthday plans", () => {
+    expect(birthdayFromTitle("Lenny Yu DAY's birthday")).toBe("Lenny Yu DAY");
+    expect(birthdayFromTitle("River Tse-Bowell’s Birthday")).toBe(
+      "River Tse-Bowell",
+    );
+    expect(birthdayFromTitle("Birthday: Kaden")).toBe("Kaden");
+    expect(birthdayFromTitle("Happy birthday Jordan!")).toBe("Jordan");
+    expect(birthdayFromTitle("Dad Kay's Birthday Dinner")).toBeNull();
+    expect(birthdayFromTitle("PSYC 100 Lecture")).toBeNull();
   });
 });

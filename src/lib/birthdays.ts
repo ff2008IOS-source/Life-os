@@ -16,3 +16,17 @@ export function ageOn(birthday: string, today: string) {
   const y = Number(today.slice(0, 4));
   return by >= 1900 && by < y ? y - by : null;
 }
+
+/**
+ * The person a calendar entry celebrates: "Kaden Moore's birthday",
+ * "Birthday: Kaden", "Happy birthday Kaden". Events about a birthday
+ * ("Dad's Birthday Dinner") aren't birthdays.
+ */
+export function birthdayFromTitle(title: string): string | null {
+  const t = title.trim().replace(/\s+/g, " ");
+  const m =
+    t.match(/^(.+?)['’]s? (?:birthday|bday|b-day)!?$/i) ??
+    t.match(/^(?:happy )?(?:birthday|bday|b-day)[:,\- ]+(.+?)!?$/i);
+  const name = m?.[1]?.trim();
+  return name && name.length <= 80 ? name : null;
+}
