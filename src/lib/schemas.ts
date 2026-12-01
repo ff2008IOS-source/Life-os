@@ -141,6 +141,7 @@ export const profileInput = z
       .optional(),
     theme: z.enum(["dark", "light", "system"]),
     density: z.enum(["comfortable", "compact"]),
+    birthday: z.iso.date().nullable().optional(),
   })
   .strict();
 export type TaskInput = z.infer<typeof taskInput>;
@@ -198,6 +199,7 @@ export type Profile = {
   timezone: string;
   theme: "dark" | "light" | "system";
   density: "comfortable" | "compact";
+  birthday?: string | null;
   /** Display preferences saved to the account (see preferences route). */
   ui_preferences?: Record<string, unknown>;
   version: number;

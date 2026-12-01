@@ -73,8 +73,10 @@ test("chat finds context automatically, keeps follow-ups in one conversation and
   ).toBeVisible();
   await page.goto("/reviews");
   await page
-    .getByRole("button", { name: "Start weekly conversation", exact: true })
+    .getByRole("button", { name: "Start weekly debrief", exact: true })
     .click();
+  // The older prepared review lives under "Classic review tools".
+  await page.getByText(/Classic review tools/).click();
   await expect(page.getByLabel("First review question")).toBeVisible();
   await expect(page.getByLabel("Course context")).toHaveCount(0);
   await page.getByLabel("Your response").fill("What's on my next exam?");
@@ -90,6 +92,7 @@ test("chat finds context automatically, keeps follow-ups in one conversation and
   await expect(page.getByLabel("Assistant reply")).toHaveCount(2);
   await page.reload();
   await page.getByRole("button", { name: /Resume week of Nov 9/ }).click();
+  await page.getByText(/Classic review tools/).click();
   await expect(page.getByLabel("Assistant reply")).toHaveCount(2);
   await expect(page.getByLabel("Your message").first()).toContainText(
     "What's on my next exam?",
@@ -123,7 +126,10 @@ test("chat finds context automatically, keeps follow-ups in one conversation and
     });
   await page.reload();
   await page.getByRole("button", { name: /Resume week of Nov 9/ }).click();
+  await page.getByText(/Classic review tools/).click();
   await expect(page.getByLabel("Assistant reply")).toHaveCount(12);
+  // The classic chat now sits below the debrief; bring it on screen first.
+  await page.getByLabel("Your response").scrollIntoViewIfNeeded();
   await page.getByRole("log", { name: "Messages" }).evaluate((element) => {
     element.scrollTop = 0;
   });
@@ -134,6 +140,7 @@ test("chat finds context automatically, keeps follow-ups in one conversation and
       .evaluate((element) => element.scrollHeight > element.clientHeight),
   ).toBe(true);
   await page.setViewportSize({ width: 390, height: 500 });
+  await page.getByLabel("Your response").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Your response")).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

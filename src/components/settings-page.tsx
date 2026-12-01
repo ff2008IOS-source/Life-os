@@ -117,6 +117,7 @@ export function SettingsPage({
             display_name: f.get("display_name"),
             theme: f.get("theme"),
             density: f.get("density"),
+            birthday: String(f.get("birthday") || "") || null,
           },
         }),
       });
@@ -203,6 +204,14 @@ export function SettingsPage({
                     onPick={(t) => setTheme(t)}
                   />
                   <DensityPicker value={data.profile.density} />
+                  <label>
+                    Your birthday
+                    <input
+                      name="birthday"
+                      type="date"
+                      defaultValue={data.profile.birthday ?? ""}
+                    />
+                  </label>
                   <div className="setting-line">
                     <div>
                       <strong>Time zone</strong>

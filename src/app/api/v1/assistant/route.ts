@@ -19,6 +19,8 @@ import { prioritizeAssistantSources } from "@/lib/assistant/academic-context";
 import { limitMessage, type AssistantLimits } from "@/lib/assistant/limits";
 import { localDate } from "@/lib/dates";
 import { geminiAnswer, geminiConfigured } from "@/lib/assistant/gemini";
+import { debriefContext } from "@/lib/assistant/debrief-context-server";
+import { debriefRecord, mergeRecord } from "@/lib/assistant/debrief";
 import {
   materialsIndexContext,
   upcomingCalendarContext,
@@ -208,7 +210,7 @@ export async function POST(request: Request) {
     if (x.review_id) {
       const selectedReview = await db
         .from("reviews")
-        .select("period_start,period_end")
+        .select("id,period_start,period_end,details")
         .eq("user_id", user.id)
         .eq("id", x.review_id)
         .maybeSingle();
@@ -220,7 +222,15 @@ export async function POST(request: Request) {
         selectedReview.data.period_start,
         selectedReview.data.period_end,
       );
-      reviewSources = await reviewContext(db, user.id, x.review_id);
+      reviewSources = [
+        ...(await reviewContext(db, user.id, x.review_id)),
+        ...(await debriefContext(
+          db,
+          user.id,
+          selectedReview.data,
+          await ownerZone(db, user.id),
+        ).catch(() => [])),
+      ];
       const linked = await serverAdmin().rpc("ensure_review_chat", {
         p_user: user.id,
         p_review: x.review_id,
@@ -448,14 +458,20 @@ export async function POST(request: Request) {
             { role: "user" as const, text: String(e.question) },
             {
               role: "model" as const,
-              text: String(e.response?.answer ?? ""),
+              text: [e.response?.answer, e.response?.question]
+                .filter(Boolean)
+                .join("\n\n"),
             },
           ])
           .filter((t) => t.text);
-        const g = await geminiAnswer(x.question, rich, turns, {
-          now: new Date().toISOString(),
-          timezone: zone,
-        });
+        const g = await geminiAnswer(
+          x.question,
+          rich,
+          turns,
+          { now: new Date().toISOString(), timezone: zone },
+          fetch,
+          x.review_id ? "debrief" : "coach",
+        );
         result = {
           response: g.response,
           sources: g.sources,
@@ -513,6 +529,44 @@ export async function POST(request: Request) {
         409,
         "Conversation changed before the answer could be saved.",
       );
+    // The debrief record grows with every answer and is kept with the review.
+    if (x.review_id && "record" in result.response) {
+      const current = await db
+        .from("reviews")
+        .select("details")
+        .eq("user_id", user.id)
+        .eq("id", x.review_id)
+        .maybeSingle();
+      dbError(current.error);
+      const details = (current.data?.details ?? {}) as Record<string, unknown>;
+      const before = (details.debrief ?? {}) as {
+        record?: unknown;
+        stage?: number;
+      };
+      const old = debriefRecord.safeParse(before.record ?? {});
+      const update = debriefRecord.safeParse(result.response.record);
+      const r = result.response as { stage?: number; finished?: boolean };
+      const kept = await db
+        .from("reviews")
+        .update({
+          details: {
+            ...details,
+            debrief: {
+              stage: Math.max(before.stage ?? 1, r.stage ?? 1),
+              finished: !!r.finished,
+              record: mergeRecord(
+                old.success ? old.data : {},
+                update.success ? update.data : {},
+              ),
+            },
+          },
+        })
+        .eq("user_id", user.id)
+        .eq("id", x.review_id)
+        .select("id")
+        .maybeSingle();
+      dbError(kept.error);
+    }
     return NextResponse.json({
       conversation_id: claim.data.conversation_id,
       status: "completed",

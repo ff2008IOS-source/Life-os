@@ -207,7 +207,7 @@ export async function loadBriefing(
           course_id: string;
           title: string;
           mastery: string;
-        }>(db, user.id, "study_topics", "id,course_id,title,mastery"),
+        }>(db, user.id, "study_topics", "id,course_id,title,mastery,notes"),
       [],
     ),
     loadBriefingRows<BriefingAction>(

@@ -68,7 +68,7 @@ export async function generateNotifications(userId: string, now = new Date()) {
     });
   if (
     formatInTimeZone(now, TIMEZONE, "i") === "7" &&
-    Number(formatInTimeZone(now, TIMEZONE, "H")) >= 17
+    Number(formatInTimeZone(now, TIMEZONE, "H")) >= 19
   )
     candidates.push({
       category: "weekly_review",

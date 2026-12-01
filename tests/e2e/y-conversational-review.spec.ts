@@ -60,7 +60,8 @@ test("weekly conversation resumes, keeps approved reflection separate and drafts
     page.getByRole("heading", { name: "Today", exact: true }),
   ).toBeVisible();
   await page.goto("/reviews");
-  await page.getByRole("button", { name: "Start weekly conversation" }).click();
+  await page.getByRole("button", { name: "Start weekly debrief" }).click();
+  await page.getByText(/Classic review tools/).click();
   await page
     .getByLabel("Your response")
     .fill("I finished the analysis but missed one commitment.");
@@ -70,6 +71,7 @@ test("weekly conversation resumes, keeps approved reflection separate and drafts
   );
   await page.reload();
   await page.getByRole("button", { name: /Resume week of Nov 9/ }).click();
+  await page.getByText(/Classic review tools/).click();
   await expect(page.getByLabel("Assistant reply")).toHaveCount(1);
   await page
     .getByRole("button", { name: "Use latest reply as a draft summary" })
@@ -127,6 +129,7 @@ test("weekly conversation resumes, keeps approved reflection separate and drafts
   await page.keyboard.press("Escape");
   await page.reload();
   await page.getByRole("button", { name: /Resume week of Nov 9/ }).click();
+  await page.getByText(/Classic review tools/).click();
   await expect(
     page
       .getByLabel("Review summary", { exact: true })

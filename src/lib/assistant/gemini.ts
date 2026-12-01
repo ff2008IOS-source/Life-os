@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { debriefReply, DEBRIEF_SYSTEM, type DebriefReply } from "./debrief";
 import {
   AssistantProviderError,
   providerRetrySeconds,
@@ -62,6 +63,7 @@ export function geminiRequest(
   turns: ChatTurn[],
   context: { now: string; timezone: string },
   budget = GEMINI_CONTEXT_CHARS,
+  system = COACH_SYSTEM,
 ) {
   const used: AssistantSource[] = [];
   let size = 0;
@@ -83,7 +85,7 @@ export function geminiRequest(
   return {
     sources: used,
     body: {
-      systemInstruction: { parts: [{ text: COACH_SYSTEM }] },
+      systemInstruction: { parts: [{ text: system }] },
       contents: [
         ...turns.slice(-30).map((t) => ({
           role: t.role,
@@ -113,6 +115,68 @@ export function geminiRequest(
 }
 
 /** Parses a Gemini reply, dropping citations of records that weren't sent. */
+/** The reply text of a Gemini response, or an error that says why there isn't one. */
+function replyText(body: unknown) {
+  const b = body as {
+    candidates?: {
+      finishReason?: string;
+      content?: { parts?: { text?: string; thought?: boolean }[] };
+    }[];
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+    };
+  };
+  const c = b.candidates?.[0];
+  if (!c || (c.finishReason && c.finishReason !== "STOP"))
+    throw new AssistantProviderError(
+      c?.finishReason === "MAX_TOKENS"
+        ? "Gemini ran out of room for this answer. Ask for one part at a time."
+        : "Gemini returned an incomplete answer. Nothing was changed.",
+    );
+  const text = (c.content?.parts ?? [])
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim()
+    .replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const n = (v: unknown) =>
+    typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
+  return {
+    text,
+    input: n(b.usageMetadata?.promptTokenCount),
+    output: n(b.usageMetadata?.candidatesTokenCount),
+  };
+}
+
+/** Parses a debrief turn: one reflection, one question, the stage and record updates. */
+export function parseDebriefReply(
+  body: unknown,
+  supplied: AssistantSource[],
+): { reply: DebriefReply; input: number | null; output: number | null } {
+  const { text, input, output } = replyText(body);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = text ? { reply: text, stage: 1 } : null;
+  }
+  const result = debriefReply.safeParse(parsed);
+  if (!result.success || (!result.data.reply && !result.data.question))
+    throw new AssistantProviderError(
+      "Gemini returned an answer Life OS couldn't read.",
+    );
+  const known = new Set(supplied.map((s) => s.id));
+  return {
+    reply: {
+      ...result.data,
+      source_ids: result.data.source_ids.filter((id) => known.has(id)),
+    },
+    input,
+    output,
+  };
+}
+
 export function parseGeminiReply(
   body: unknown,
   supplied: AssistantSource[],
@@ -171,10 +235,18 @@ export async function geminiAnswer(
   turns: ChatTurn[],
   context: { now: string; timezone: string },
   transport: typeof fetch = fetch,
+  mode: "coach" | "debrief" = "coach",
 ) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AssistantProviderError("Gemini is not configured.");
-  const prepared = geminiRequest(question, sources, turns, context);
+  const prepared = geminiRequest(
+    question,
+    sources,
+    turns,
+    context,
+    GEMINI_CONTEXT_CHARS,
+    mode === "debrief" ? DEBRIEF_SYSTEM : COACH_SYSTEM,
+  );
   let response: Response;
   try {
     response = await transport(
@@ -203,6 +275,26 @@ export async function geminiAnswer(
     body = await response.json();
   } catch {
     throw new AssistantProviderError("Gemini returned an unreadable response.");
+  }
+  if (mode === "debrief") {
+    const d = parseDebriefReply(body, prepared.sources);
+    return {
+      response: {
+        answer: d.reply.reply || d.reply.question,
+        question: d.reply.question,
+        stage: d.reply.stage,
+        record: d.reply.record,
+        finished: d.reply.finished,
+        source_ids: d.reply.source_ids,
+        unknowns: d.reply.unknowns,
+        next_actions: (d.reply.record.actions ?? []).map((a) => a.title),
+      },
+      sources: prepared.sources,
+      input_tokens: d.input,
+      output_tokens: d.output,
+      provider: "gemini" as const,
+      model: GEMINI_MODEL,
+    };
   }
   const parsed = parseGeminiReply(body, prepared.sources);
   return {
