@@ -34,6 +34,40 @@ export function awaitingMark(a: {
 }) {
   return a.submission_state === "submitted" && a.earned_score === 0;
 }
+/**
+ * What an assessment's status really is, for anything shown to the owner or
+ * the AI: only a graded (returned) item has a mark. "Submitted" means handed
+ * in and not graded yet, whatever number Canvas shows.
+ */
+export function gradeState(a: {
+  earned_score?: unknown;
+  submission_state?: unknown;
+}): {
+  status:
+    | "graded"
+    | "submitted, not graded yet"
+    | "not submitted"
+    | "excused"
+    | "not confirmed";
+  mark: number | null;
+} {
+  const earned = typeof a.earned_score === "number" ? a.earned_score : null;
+  switch (a.submission_state) {
+    case "returned":
+      return { status: "graded", mark: earned };
+    case "submitted":
+      return { status: "submitted, not graded yet", mark: null };
+    case "excused":
+      return { status: "excused", mark: null };
+    case "not_submitted":
+      return { status: "not submitted", mark: null };
+    default:
+      // Imported or hand-entered results with a score count as graded.
+      return earned === null
+        ? { status: "not confirmed", mark: null }
+        : { status: "graded", mark: earned };
+  }
+}
 export function withoutPlaceholders<
   T extends { earned_score: number | null; submission_state?: string },
 >(rows: T[]): T[] {

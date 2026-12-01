@@ -6,7 +6,8 @@ export async function POST(request: Request) {
   try {
     checkMutation(request);
     const db = await supabase();
-    const { error } = await db.auth.signOut();
+    // Only this device: the default ("global") also signs out every other device.
+    const { error } = await db.auth.signOut({ scope: "local" });
     if (error)
       throw new ApiError(502, "Sign-out could not be confirmed. Try again.");
     return NextResponse.json({ ok: true });

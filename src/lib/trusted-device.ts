@@ -5,13 +5,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { applicationOrigin } from "@/lib/app-origin";
 
 /**
- * "Remember this device for 14 days" for two-step sign-in. The browser
+ * "Remember this device for 30 days" for two-step sign-in. The browser
  * keeps a random token in an httpOnly cookie; the database keeps only its
  * hash and the fixed end date. A password sign-in that presents the token
  * skips the authenticator code until then.
  */
 export const DEVICE_COOKIE = "lifeos_device";
-export const REMEMBER_DAYS = 14;
+export const REMEMBER_DAYS = 30;
+/** Phone, iPad and Claude's checks: a fourth device replaces the oldest. */
+export const MAX_DEVICES = 3;
 /**
  * The same token in a request header, for Claude's automated checks: the
  * owner creates it in Settings and stores it in the environment's secure

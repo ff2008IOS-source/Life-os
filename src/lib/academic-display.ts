@@ -11,6 +11,8 @@ type Assessment = {
   dropped?: unknown;
 };
 export function assessmentResult(a: Assessment) {
+  // Submitted but not graded: any number Canvas shows is a placeholder.
+  if (a.submission_state === "submitted") return "Awaiting grade";
   return typeof a.earned_score === "number" &&
     typeof a.maximum_score === "number" &&
     a.maximum_score > 0
