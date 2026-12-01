@@ -438,7 +438,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
           b.assessments.find((a) => a.course_id === t.course_id)?.course ??
           "Study",
         due: null,
-        dueText: "no deadline",
+        dueText: t.reason ?? "no deadline",
         minutes: 30,
         goals: [],
         priority: 2,

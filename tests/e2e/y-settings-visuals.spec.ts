@@ -169,21 +169,23 @@ test("the tutorial walks every page and the Canvas key panel explains renewal", 
   const card = page.getByRole("dialog", { name: "Today: do this next" });
   await expect(card).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  await expect(card.getByText("1 of 15")).toBeVisible();
+  await expect(card.getByText("1 of 16")).toBeVisible();
   // Walk to the week planner (stop 7) and back once.
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 7; i++)
     await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Week planner" }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/planner/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Study timer" })).toBeVisible();
   // The tour survives a reload, and Esc ends it.
   await page.reload();
-  await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Study timer" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Quick add" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Study timer" })).toHaveCount(
+    0,
+  );
   // A link can start it too.
   await page.goto("/settings?tour=start");
   await expect(

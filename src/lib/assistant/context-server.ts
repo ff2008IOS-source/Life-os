@@ -1,3 +1,4 @@
+import { gradeState } from "../academic-grades";
 import { reconcileAssessments } from "../assessment-identity";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -92,12 +93,13 @@ export async function assistantAcademicContext(
       description: a.identity_note
         ? JSON.stringify({
             identity: a.identity_note,
-            state: a.submission_state,
-            earned: a.earned_score,
+            status: gradeState(a).status,
+            earned: gradeState(a).mark,
             maximum: a.maximum_score,
             parts: a.components?.map((p) => ({
               title: p.title,
-              earned: p.earned_score,
+              status: gradeState(p).status,
+              earned: gradeState(p).mark,
               maximum: p.maximum_score,
             })),
           })

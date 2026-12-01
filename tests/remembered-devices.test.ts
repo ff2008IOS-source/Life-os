@@ -40,7 +40,7 @@ async function as<T>(user: string, aal: string, session: string, sql: string) {
 const tasks = (user: string, aal: string, session: string) =>
   as(user, aal, session, "select title from tasks");
 
-describe("remember this device for 14 days", () => {
+describe("remember this device for 30 days", () => {
   it("can only be set from a session that passed the code", async () => {
     await expect(
       as(a, "aal1", a, `select public.remember_this_device('${H}')`),
@@ -52,8 +52,8 @@ describe("remember this device for 14 days", () => {
       `select public.remember_this_device('${H}') as until`,
     );
     const days = (Date.parse(row.until) - Date.now()) / 86400000;
-    expect(days).toBeGreaterThan(13.9);
-    expect(days).toBeLessThanOrEqual(14);
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThanOrEqual(30);
   });
   it("lets a later password-only session in with the device token, and only with it", async () => {
     expect(await tasks(a, "aal1", later)).toHaveLength(0);
@@ -78,7 +78,41 @@ describe("remember this device for 14 days", () => {
       as(a, "aal2", a, "select * from private.trusted_devices"),
     ).rejects.toMatchObject({ code: "42501" });
   });
-  it("stops after 14 days and when devices are forgotten", async () => {
+  it("keeps at most three devices: a fourth replaces the oldest", async () => {
+    for (const h of ["c", "d", "e"])
+      await as(
+        a,
+        "aal2",
+        a,
+        `select public.remember_this_device('${h.repeat(64)}')`,
+      );
+    await db.exec("set role postgres");
+    const kept = (
+      await db.query<{ token_hash: string }>(
+        `select token_hash from private.trusted_devices where user_id='${a}' order by created_at`,
+      )
+    ).rows.map((r) => r.token_hash[0]);
+    await db.exec("reset role");
+    expect(kept).toEqual(["c", "d", "e"]);
+    // The first device (token H) was the oldest and is no longer trusted.
+    await db.exec("delete from private.trusted_sessions");
+    expect(
+      await as(
+        a,
+        "aal1",
+        later,
+        `select public.trust_this_session('${H}') as v`,
+      ),
+    ).toEqual([{ v: null }]);
+    await as(
+      a,
+      "aal1",
+      later,
+      `select public.trust_this_session('${"e".repeat(64)}')`,
+    );
+    expect(await tasks(a, "aal1", later)).toHaveLength(1);
+  });
+  it("stops after 30 days and when devices are forgotten", async () => {
     await db.exec(
       "update private.trusted_devices set expires_at = now() - interval '1 second'",
     );
@@ -94,7 +128,7 @@ describe("remember this device for 14 days", () => {
         later,
         "select public.forget_remembered_devices() as n",
       ),
-    ).toEqual([{ n: 1 }]);
+    ).toEqual([{ n: 3 }]);
     expect(await tasks(a, "aal1", later)).toHaveLength(0);
   });
 });

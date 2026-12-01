@@ -20,6 +20,7 @@ import type { AssistantReply } from "@/lib/assistant/provider";
 import { localDate, friendlyDate } from "@/lib/dates";
 import { Postcards } from "./shapes";
 import { Markdown } from "./markdown";
+import { WeeklyDebrief } from "./weekly-debrief";
 import Link from "next/link";
 export function ReviewsPage() {
   const { data, mutate, pending, notify } = useWorkspace();
@@ -278,7 +279,7 @@ export function ReviewsPage() {
           </Button>
         ) : (
           <Button disabled={pending || !week} onClick={() => void start()}>
-            Start weekly conversation
+            Start weekly debrief
           </Button>
         )}
       </section>
@@ -289,109 +290,119 @@ export function ReviewsPage() {
             {review.completed_at ? "Completed review" : "Saved draft"} · Your
             plans and reflection, together.
           </p>
-          <PreparedWeeklyReview
-            review={review}
-            onReply={setCandidate}
-            commitmentOpening={commitmentOpening}
-          />
-          <ReviewCommitments review={review} onOpening={setCommitmentOpening} />
-          <details
-            className="panel settings-panel review-reflection"
-            open={candidate ? true : undefined}
-          >
-            <summary>Finish and save your reflection</summary>
-            <h2>Your reviewed reflection</h2>
-            <p className="small muted">
-              Keep what feels useful. Review your reflection before saving it.
-            </p>
-            {candidate && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSummary(candidate.answer);
-                  setChecked(false);
-                }}
-              >
-                Use latest reply as a draft summary
-              </Button>
-            )}
-            <label htmlFor={summaryId}>Review summary</label>
-            <textarea
-              id={summaryId}
-              rows={4}
-              maxLength={10000}
-              value={summary}
-              onChange={(e) => {
-                setSummary(e.target.value);
-                setChecked(false);
-              }}
+          <WeeklyDebrief review={review} />
+          <details className="panel review-classic">
+            <summary className="text-link">
+              Classic review tools: prepared summary, commitments and a written
+              reflection
+            </summary>
+            <PreparedWeeklyReview
+              review={review}
+              onReply={setCandidate}
+              commitmentOpening={commitmentOpening}
             />
-            <fieldset className="review-picks">
-              <legend>Next week’s priorities (up to 3)</legend>
-              {picks.map((p, i) => (
-                <input
-                  key={i}
-                  aria-label={`Priority ${i + 1} for next week`}
-                  placeholder={
-                    i === 0 ? "e.g. ECON 115 — Exam 3 practice" : undefined
-                  }
-                  maxLength={200}
-                  value={p}
-                  onChange={(e) => {
-                    const next = [...picks];
-                    next[i] = e.target.value;
-                    setPicks(next);
+            <ReviewCommitments
+              review={review}
+              onOpening={setCommitmentOpening}
+            />
+            <details
+              className="panel settings-panel review-reflection"
+              open={candidate ? true : undefined}
+            >
+              <summary>Finish and save your reflection</summary>
+              <h2>Your reviewed reflection</h2>
+              <p className="small muted">
+                Keep what feels useful. Review your reflection before saving it.
+              </p>
+              {candidate && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSummary(candidate.answer);
                     setChecked(false);
                   }}
-                />
-              ))}
-            </fieldset>
-            <label className="inline-check">
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={(e) => setChecked(e.target.checked)}
+                >
+                  Use latest reply as a draft summary
+                </Button>
+              )}
+              <label htmlFor={summaryId}>Review summary</label>
+              <textarea
+                id={summaryId}
+                rows={4}
+                maxLength={10000}
+                value={summary}
+                onChange={(e) => {
+                  setSummary(e.target.value);
+                  setChecked(false);
+                }}
               />
-              I have reviewed this summary
-            </label>
-            <div className="career-import-actions">
-              <Button
-                variant="outline"
-                disabled={pending || !checked || !summary.trim()}
-                onClick={() => void save()}
-              >
-                Save reviewed summary
-              </Button>
-              <Button
-                disabled={pending || !checked || !summary.trim()}
-                onClick={() => void save(true)}
-              >
-                Complete conversation review
-              </Button>
-            </div>
-            {!!candidate?.next_actions.length && (
-              <div className="review-proposals">
-                <h3>Proposed next actions</h3>
-                <p className="small muted">
-                  Choose an action to turn into a task. You’ll review it before
-                  adding it.
-                </p>
-                {candidate.next_actions.slice(0, 3).map((action, i) => (
-                  <div className="setting-line" key={i}>
-                    <span>{action}</span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setDraft({ title: action.slice(0, 200), task: null })
-                      }
-                    >
-                      Draft task
-                    </Button>
-                  </div>
+              <fieldset className="review-picks">
+                <legend>Next week’s priorities (up to 3)</legend>
+                {picks.map((p, i) => (
+                  <input
+                    key={i}
+                    aria-label={`Priority ${i + 1} for next week`}
+                    placeholder={
+                      i === 0 ? "e.g. ECON 115 — Exam 3 practice" : undefined
+                    }
+                    maxLength={200}
+                    value={p}
+                    onChange={(e) => {
+                      const next = [...picks];
+                      next[i] = e.target.value;
+                      setPicks(next);
+                      setChecked(false);
+                    }}
+                  />
                 ))}
+              </fieldset>
+              <label className="inline-check">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setChecked(e.target.checked)}
+                />
+                I have reviewed this summary
+              </label>
+              <div className="career-import-actions">
+                <Button
+                  variant="outline"
+                  disabled={pending || !checked || !summary.trim()}
+                  onClick={() => void save()}
+                >
+                  Save reviewed summary
+                </Button>
+                <Button
+                  disabled={pending || !checked || !summary.trim()}
+                  onClick={() => void save(true)}
+                >
+                  Complete conversation review
+                </Button>
               </div>
-            )}
+              {!!candidate?.next_actions.length && (
+                <div className="review-proposals">
+                  <h3>Proposed next actions</h3>
+                  <p className="small muted">
+                    Choose an action to turn into a task. You’ll review it
+                    before adding it.
+                  </p>
+                  {candidate.next_actions.slice(0, 3).map((action, i) => (
+                    <div className="setting-line" key={i}>
+                      <span>{action}</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setDraft({ title: action.slice(0, 200), task: null })
+                        }
+                      >
+                        Draft task
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </details>
           </details>
         </>
       ) : (

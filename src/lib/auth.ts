@@ -44,7 +44,7 @@ export async function authorized() {
   const { db, user } = await sessionIdentity();
   if (user.factors?.some((f) => f.status === "verified")) {
     const { data, error } = await db.auth.getClaims();
-    // A session from a remembered device (14 days) counts as verified.
+    // A session from a remembered device (30 days) counts as verified.
     const trusted =
       !error && data?.claims.aal !== "aal2"
         ? (await db.rpc("session_trusted")).data === true

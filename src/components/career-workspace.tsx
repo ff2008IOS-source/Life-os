@@ -40,6 +40,7 @@ type Contact = {
   last_contact_at: string | null;
   next_follow_up_date: string | null;
   photo?: string | null;
+  birthday?: string | null;
 };
 type Interaction = {
   id: string;
@@ -370,6 +371,7 @@ function ContactEditor({
               relationship_notes: String(f.get("relationship_notes") || ""),
               next_follow_up_date:
                 String(f.get("next_follow_up_date") || "") || null,
+              birthday: String(f.get("birthday") || "") || null,
               photo,
             });
             onClose();
@@ -444,6 +446,14 @@ function ContactEditor({
             name="next_follow_up_date"
             type="date"
             defaultValue={contact?.next_follow_up_date ?? ""}
+          />
+        </label>
+        <label>
+          Birthday
+          <input
+            name="birthday"
+            type="date"
+            defaultValue={contact?.birthday ?? ""}
           />
         </label>
         <label>

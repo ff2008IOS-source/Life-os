@@ -7,5 +7,7 @@ export const PREFERENCE_KEYS = [
   "technical_details",
   "sidebar_collapsed",
   "today_skips",
+  "study_timer",
+  "birthday_seen",
 ] as const;
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];

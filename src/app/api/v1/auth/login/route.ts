@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, mfa_required: true });
     const { data: approved } = await db.rpc("is_approved_user");
     if (!approved) {
-      await db.auth.signOut();
+      await db.auth.signOut({ scope: "local" });
       throw new ApiError(403, "Account provisioning is incomplete.");
     }
     return NextResponse.json({ ok: true });

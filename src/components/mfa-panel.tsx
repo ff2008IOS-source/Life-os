@@ -80,7 +80,7 @@ export function MfaPanel({
       <p>
         {challenge
           ? "Enter the current six-digit code from your authenticator app."
-          : "Optional. Once on, signing in needs your password and a code from an authenticator app, except on devices you choose to remember for 14 days."}
+          : "Optional. Once on, signing in needs your password and a code from an authenticator app, except on devices you choose to remember for 30 days."}
       </p>
       {!state && !error && (
         <p role="status" className="muted small">
@@ -178,7 +178,7 @@ export function MfaPanel({
               checked={remember}
               onChange={(e) => setRemember(e.currentTarget.checked)}
             />
-            Remember this device for 14 days
+            Remember this device for 30 days
           </label>
           <Button disabled={busy || code.length !== 6} type="submit">
             {busy ? "Verifying…" : "Verify code"}
@@ -203,7 +203,7 @@ export function MfaPanel({
               {state.remembered.devices === 1 ? "" : "s"}
             </strong>
             <p>
-              Each skips the code for 14 days after you last entered it there.
+              Each skips the code for 30 days after you last entered it there.
             </p>
           </div>
           <Button
@@ -288,7 +288,7 @@ export function MfaPanel({
 }
 
 /**
- * A key for Claude's automated checks: one more remembered device (14 days),
+ * A key for Claude's automated checks: one more remembered device (30 days),
  * shown once. The owner stores it in the environment's secure settings so
  * Claude can open Life OS without the code screen and never sees the key.
  */
@@ -303,7 +303,7 @@ function CheckerKey({ factorId }: { factorId: string }) {
       <strong>Access for Claude&rsquo;s checks</strong>
       <p className="small muted">
         Lets Claude open Life OS to check your pages without the code screen. It
-        counts as one remembered device for 14 days, and &ldquo;Forget
+        counts as one remembered device for 30 days, and &ldquo;Forget
         remembered devices&rdquo; removes it.
       </p>
       {made ? (

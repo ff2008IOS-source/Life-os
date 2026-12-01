@@ -29,7 +29,7 @@ test("Sunday-only review, past-exam wording, unified status and responsive P0 sh
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Start weekly conversation",
+      name: "Start weekly debrief",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -59,7 +59,7 @@ test("Sunday-only review, past-exam wording, unified status and responsive P0 sh
   expect(invalid.status()).toBe(409);
   await page.reload();
   await page
-    .getByRole("button", { name: "Start weekly conversation", exact: true })
+    .getByRole("button", { name: "Start weekly debrief", exact: true })
     .click();
   await expect(page.getByLabel("First review question")).toContainText(
     "How did it go?",

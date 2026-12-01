@@ -25,6 +25,20 @@ const shapes: Record<(typeof PREFERENCE_KEYS)[number], z.ZodType> = {
       keys: z.array(z.string().max(300)).max(300),
     })
     .strict(),
+  // A running study timer follows you between devices.
+  study_timer: z
+    .object({
+      started_at: z.iso.datetime({ offset: true }),
+      paused_at: z.iso.datetime({ offset: true }).nullable(),
+      paused_ms: z.number().int().min(0).max(86_400_000),
+    })
+    .strict()
+    .nullable(),
+  // The day the birthday takeover was last shown, so it shows once.
+  birthday_seen: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
 };
 
 export async function PATCH(request: Request) {

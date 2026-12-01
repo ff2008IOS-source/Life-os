@@ -333,11 +333,12 @@ test("career records live in Life OS: import, people, applications, reviews, Sch
   await expect(page.locator(".postcard").first()).toBeVisible();
   await page.goto("/reviews");
   const start = page.getByRole("button", {
-    name: "Start weekly conversation",
+    name: "Start weekly debrief",
     exact: true,
   });
   if (await start.count()) await start.click();
   else await page.getByRole("button", { name: /Resume week of Nov 9/ }).click();
+  await page.getByText(/Classic review tools/).click();
   await page.getByText("Finish and save your reflection").click();
   await page
     .getByLabel("Priority 1 for next week")

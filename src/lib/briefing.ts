@@ -12,6 +12,8 @@ import {
   type CalendarRecord,
 } from "./integrations/calendar-view";
 import { goalProgress } from "./insights";
+import { timedTopics } from "./topic-timing";
+import { gradeState } from "./academic-grades";
 import type { Workspace, Task } from "./schemas";
 import { DEFAULT_POLICY, type Policy } from "./scheduler";
 export const briefingSettings = z
@@ -120,7 +122,13 @@ export type BriefingInput = {
     start_at: string | null;
     created_at: string;
   }[];
-  topics: { id: string; course_id: string; title: string; mastery: string }[];
+  topics: {
+    id: string;
+    course_id: string;
+    title: string;
+    mastery: string;
+    notes?: string | null;
+  }[];
   settings: BriefingSettings;
   policy?: Policy;
   source_errors: string[];
@@ -881,9 +889,37 @@ export function buildBriefing(input: BriefingInput) {
             ),
         ]),
       ].sort(),
-      needs_review: input.topics
-        .filter((t) => t.mastery === "needs_review")
-        .map((t) => ({ title: t.title, course_id: t.course_id }))
+      // Nearest exam first; topics already tested wait for final prep.
+      needs_review: timedTopics(
+        input.topics.filter((t) => t.mastery === "needs_review"),
+        input.assessments.map((a) => ({
+          course_id: a.course_id,
+          title: a.title,
+          due_at: a.due_at,
+          due_date: a.due_date,
+          graded: gradeState(a).mark !== null,
+        })),
+        input.events.flatMap((e) => {
+          const course = input.courses.find((c) =>
+            e.title.toUpperCase().startsWith(c.code.toUpperCase()),
+          );
+          return course && e.start_at
+            ? [
+                {
+                  course_id: course.id,
+                  title: e.title,
+                  start: Date.parse(e.start_at),
+                },
+              ]
+            : [];
+        }),
+        now.getTime(),
+      )
+        .map((t) => ({
+          title: t.title,
+          course_id: t.course_id,
+          reason: t.reason,
+        }))
         .slice(0, 8),
       milestones: w.milestones
         .filter((m) => m.status === "completed" && inWeek(m.completed_at))

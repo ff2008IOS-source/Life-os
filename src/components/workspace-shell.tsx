@@ -9,6 +9,8 @@ import type { AcademicData } from "./academic-editor";
 import { calendarRequest } from "./use-calendar";
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { GuidedTour } from "./guided-tour";
+import { StudyTimer } from "./study-timer";
+import { BirthdayTakeover } from "./birthday-takeover";
 import { useTechnicalDetails } from "./technical-details";
 import { buildSearchIndex, searchEntries } from "@/lib/search-index";
 import { useTheme } from "next-themes";
@@ -313,6 +315,7 @@ export function WorkspaceShell({
             </strong>
           </div>
           <div className="top-actions">
+            <StudyTimer />
             <button
               className="search-trigger"
               data-tour="search"
@@ -347,6 +350,7 @@ export function WorkspaceShell({
           <Suspense fallback={null}>
             <GuidedTour />
           </Suspense>
+          <BirthdayTakeover />
           {back && (
             <Link href={back.href} className="back-link">
               <ArrowLeft size={16} aria-hidden /> Back to {back.label}

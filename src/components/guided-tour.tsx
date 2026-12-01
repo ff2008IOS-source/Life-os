@@ -54,6 +54,12 @@ export const TOUR: TourStop[] = [
     body: "Capture a task in seconds from any page: a title is enough, details can wait.",
   },
   {
+    path: "/",
+    target: "[data-tour=study-timer]",
+    title: "Study timer",
+    body: "Press Study to start a stopwatch; pause and resume as you go. When you stop, say what you covered and Life OS logs it to the right course from your words. It keeps running between your devices.",
+  },
+  {
     path: "/planner",
     target: ".planner-calendar",
     title: "Week planner",
@@ -225,14 +231,14 @@ export function GuidedTour() {
     };
   }, [stop, pathname, query, measure]);
 
+  // Esc ends the tour whenever one is running, even right after a reload.
   useEffect(() => {
-    if (step === null) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") writeStep(null);
+      if (e.key === "Escape" && readStep() !== null) writeStep(null);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [step]);
+  }, []);
 
   if (!stop || step === null) return null;
   const last = step === TOUR.length - 1;

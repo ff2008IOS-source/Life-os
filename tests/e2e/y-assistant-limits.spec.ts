@@ -49,8 +49,10 @@ test("provider cooldown keeps the draft, explains the exact pause, refreshes sta
   ).toBeVisible();
   await page.goto("/reviews");
   await page
-    .getByRole("button", { name: "Start weekly conversation", exact: true })
+    .getByRole("button", { name: "Start weekly debrief", exact: true })
     .click();
+  // The older prepared review lives under "Classic review tools".
+  await page.getByText(/Classic review tools/).click();
   await expect(page.getByLabel("First review question")).toBeVisible();
   await page.getByLabel("Your response").fill("What is my next midterm?");
   await page.getByRole("button", { name: "Send review response" }).click();

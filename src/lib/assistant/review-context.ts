@@ -1,3 +1,4 @@
+import { gradeState } from "../academic-grades";
 import { readAcademicRows } from "../services/academics";
 import { reconcileAssessments } from "../assessment-identity";
 import { assessmentTiming } from "../temporal-context";
@@ -87,7 +88,13 @@ export async function reviewContext(
   };
   const results = {
     data: allAssessments
-      .filter((a) => typeof a.earned_score === "number")
+      .filter(
+        (a) =>
+          gradeState({
+            earned_score: a.earned_score,
+            submission_state: a.submission_state,
+          }).mark !== null,
+      )
       .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
       .slice(0, 4),
   };
@@ -202,13 +209,32 @@ export async function reviewContext(
         overdue: clean(late.data)
           .slice(0, 3)
           .map((x) => ({ title: x.title, due: x.due_at ?? x.due_date })),
+        undated_open_assessments: allAssessments
+          .filter(
+            (a) =>
+              !a.due_at &&
+              !a.due_date &&
+              !String(a.title ?? "").startsWith("[TEST]") &&
+              gradeState({
+                earned_score: a.earned_score,
+                submission_state: a.submission_state,
+              }).mark === null,
+          )
+          .slice(0, 10)
+          .map((a) => ({
+            course:
+              courses.data?.find((c) => c.id === a.course_id)?.code ??
+              "Unknown course",
+            title: String(a.title ?? "").slice(0, 100),
+            date: "date not set in Canvas",
+          })),
         review_and_next_week_assessments: [...clean(assessments.data)]
           .slice(0, 3)
           .map((x) => ({
             title: x.title,
             due: x.due_at ?? x.due_date,
             verification: x.verification_status,
-            submission: x.submission_state,
+            status: gradeState(x).status,
             temporal_status: assessmentTiming(
               {
                 due_at: x.due_at as string | null,
@@ -232,11 +258,17 @@ export async function reviewContext(
             courses.data?.find((c) => c.id === r.course_id)?.code ??
             "Unknown course",
           title: r.title,
-          earned: r.earned_score,
+          earned: gradeState({
+            earned_score: r.earned_score,
+            submission_state: r.submission_state,
+          }).mark,
           maximum: r.maximum_score,
           unit: r.score_unit,
           verification: r.verification_status,
-          submission: r.submission_state,
+          status: gradeState({
+            earned_score: r.earned_score,
+            submission_state: r.submission_state,
+          }).status,
         })),
       }),
     },
