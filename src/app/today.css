@@ -2775,10 +2775,44 @@ label.update-search svg {
 /* Quote of the day: one line of thought above the plan, quiet enough to
    read past. */
 .td-quote {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin: 14px 0 6px;
-  padding: 2px 0 2px 14px;
+  max-width: 70ch;
+}
+.td-quote > div {
+  min-width: 0;
+  padding-left: 14px;
   border-left: 3px solid var(--accent, currentColor);
-  max-width: 62ch;
+}
+.td-quote-face {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  background: var(--accent-soft, rgba(127, 127, 127, 0.15));
+  box-shadow:
+    0 0 0 2px var(--surface, #fff),
+    0 0 0 3px var(--border);
+}
+.td-quote-initials {
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  font-size: 20px;
+  color: var(--text);
+}
+@media (max-width: 560px) {
+  .td-quote-face {
+    width: 48px;
+    height: 48px;
+  }
+  .td-quote-initials {
+    font-size: 16px;
+  }
 }
 .td-quote blockquote {
   margin: 0;
@@ -2797,4 +2831,174 @@ label.update-search svg {
 .td-quote figcaption b {
   font-weight: 600;
   color: var(--text);
+}
+
+/* Prepare to meet someone: their card, web research, then a chat that
+   fills the card in. */
+.career-head-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.prep {
+  display: grid;
+  gap: 16px;
+}
+.prep section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.prep-card label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.prep-card input,
+.prep-card textarea {
+  width: 100%;
+  font-weight: 400;
+}
+.prep-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.prep-filled input,
+.prep-filled textarea {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft, transparent);
+}
+.prep-tag {
+  justify-self: start;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.prep-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.prep-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+.prep-research,
+.prep-chat {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.prep-found {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.prep-found p {
+  margin: 0;
+}
+.prep-found h4 {
+  margin: 4px 0 2px;
+  font-size: 13px;
+}
+.prep-found ul,
+.prep-chat ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.prep-identity {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft, rgba(127, 127, 127, 0.12));
+}
+.prep-identity-unclear,
+.prep-identity-not_found {
+  background: rgba(200, 120, 0, 0.12);
+}
+.prep-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  font-size: 13px;
+}
+.prep-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.prep-sources {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.prep-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prep-starter {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.prep-starter:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.prep-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.prep-log:empty {
+  display: none;
+}
+.prep-turn {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.prep-user {
+  justify-self: end;
+  background: var(--accent);
+  color: var(--surface);
+}
+.prep-model {
+  justify-self: start;
+  background: var(--accent-soft, rgba(127, 127, 127, 0.12));
+}
+.prep-wait {
+  opacity: 0.7;
+}
+.prep-input {
+  display: flex;
+  gap: 8px;
+}
+.prep-input input {
+  flex: 1;
+  min-width: 0;
+}
+.prep-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }

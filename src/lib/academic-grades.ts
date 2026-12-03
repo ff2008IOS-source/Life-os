@@ -8,13 +8,61 @@ export type GradeAssessment = {
   submission_state: string;
   verification_status?: string;
   score_conflict?: boolean;
+  title?: string;
 };
 export type GradeCategory = {
   id: string;
   weight: number | null;
   drop_lowest_count: number;
   aggregation: "unknown" | "points" | "equal_items" | "assessment_weights";
+  name?: string;
 };
+
+const ORDINAL =
+  /\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\d+(st|nd|rd|th)?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/g;
+/** "Fifth Practice Exam Question" → "practice exam question". */
+const stem = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/\(.*?\)/g, " ")
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(ORDINAL, " ")
+    .replace(/s\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+/**
+ * Canvas sometimes syncs a new item without its assignment group. Put it in
+ * the category its siblings share ("Fifth Practice Exam Question" goes with
+ * the other practice exam questions), or the category named for it. Items
+ * that still can't be placed are reported, not guessed.
+ */
+export function placeUncategorized<T extends GradeAssessment>(
+  assessments: T[],
+  categories: GradeCategory[],
+): T[] {
+  const ids = new Set(categories.map((c) => c.id));
+  return assessments.map((a) => {
+    if ((a.category_id && ids.has(a.category_id)) || !a.title) return a;
+    const mine = stem(a.title);
+    if (!mine) return a;
+    const sibling = new Set(
+      assessments
+        .filter(
+          (b) =>
+            b !== a &&
+            b.category_id &&
+            ids.has(b.category_id) &&
+            b.title &&
+            stem(b.title) === mine,
+        )
+        .map((b) => b.category_id!),
+    );
+    if (sibling.size === 1) return { ...a, category_id: [...sibling][0] };
+    const named = categories.filter((c) => c.name && stem(c.name) === mine);
+    if (named.length === 1) return { ...a, category_id: named[0].id };
+    return a;
+  });
+}
 export type GradeSummary = {
   graded_average: number | null;
   overall_grade: number | null;
@@ -193,18 +241,25 @@ export function academicGrade(
     return result;
   }
   if (method === "category_weights") {
-    if (
-      !categories.length ||
-      active.some(
-        (a) =>
-          !a.category_id || !categories.some((c) => c.id === a.category_id),
-      )
-    ) {
+    if (!categories.length) {
       result.warnings.push(
         "Every included assessment needs a configured grading category.",
       );
       return result;
     }
+    const placed = placeUncategorized(active, categories);
+    const loose = placed.filter(
+      (a) => !a.category_id || !categories.some((c) => c.id === a.category_id),
+    );
+    if (loose.length)
+      result.warnings.push(
+        `${loose.length} item${loose.length === 1 ? " isn't" : "s aren't"} in a grading category yet, so ${loose.length === 1 ? "it's" : "they're"} left out: ${loose.map((a) => a.title ?? "untitled").join(", ")}.`,
+      );
+    active.splice(
+      0,
+      active.length,
+      ...placed.filter((a) => !loose.includes(a)),
+    );
     let weighted = 0,
       covered = 0,
       complete = true;
@@ -317,10 +372,11 @@ export function gradeParts(
         weight: a.weight!,
         score: fraction(a),
       }));
+  const placed = placeUncategorized(active, categories);
   return categories
     .filter((c) => (c.weight ?? 0) > 0)
     .map((c) => {
-      const scored = active
+      const scored = placed
         .filter((a) => a.category_id === c.id)
         .map(fraction)
         .filter((f): f is number => f !== null);

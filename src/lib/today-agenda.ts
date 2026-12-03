@@ -79,6 +79,8 @@ export type WorkItem = {
   dueText: string;
   minutes: number;
   version?: number;
+  /** For a study topic: the topic itself, so it can be checked off. */
+  topic_id?: string;
   /** Goals this work moves forward. */
   goals: { id: string; title: string }[];
   /** 1 (low) to 4 (urgent); graded work counts as high. */

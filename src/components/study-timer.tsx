@@ -13,7 +13,19 @@ type TimerState = {
   paused_ms: number;
 } | null;
 type Course = { id: string; code: string; title: string | null };
-type Topic = { id: string; course_id: string; title: string };
+type Topic = {
+  id: string;
+  course_id: string;
+  title: string;
+  mastery?: string;
+  suggestion_state?: string;
+};
+type Mastery = "unstudied" | "practicing" | "needs_review" | "mastered";
+const LEVELS: [Mastery, string][] = [
+  ["needs_review", "Still shaky"],
+  ["practicing", "Getting there"],
+  ["mastered", "Got it"],
+];
 
 const elapsed = (t: NonNullable<TimerState>, now: number) =>
   Math.max(
@@ -151,6 +163,8 @@ function LogStudy({
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** Topics you rated this session: topic id → how well you know it now. */
+  const [rated, setRated] = useState<Record<string, Mastery>>({});
   useEffect(() => {
     let live = true;
     void calendarRequest<{
@@ -175,6 +189,9 @@ function LogStudy({
   );
   const course = picked ?? guess.course_id;
   const topic = course && course === guess.course_id ? guess.topic_id : null;
+  const courseTopics = topics.filter(
+    (t) => t.course_id === course && t.suggestion_state !== "dismissed",
+  );
   const courseName = (id: string | null) =>
     courses.find((c) => c.id === id)?.code ?? "";
   return (
@@ -192,11 +209,14 @@ function LogStudy({
           setBusy(true);
           setError("");
           try {
+            const ratedIds = Object.keys(rated).filter((id) =>
+              courseTopics.some((t) => t.id === id),
+            );
             await calendarRequest("/api/v1/study_sessions", {
               method: "POST",
               body: JSON.stringify({
                 course_id: course,
-                topic_id: topic,
+                topic_id: topic ?? ratedIds[0] ?? null,
                 task_id: null,
                 start_at: started_at,
                 end_at: ended_at,
@@ -204,6 +224,17 @@ function LogStudy({
                 notes: notes.trim(),
               }),
             });
+            if (ratedIds.length)
+              await calendarRequest("/api/v1/academics/topic-mastery", {
+                method: "POST",
+                body: JSON.stringify({
+                  topics: ratedIds.map((id) => ({
+                    topic_id: id,
+                    mastery: rated[id],
+                  })),
+                }),
+              });
+            window.dispatchEvent(new Event("lifeos:changed"));
             onDone();
           } catch (err) {
             setError(err instanceof Error ? err.message : "Couldn't save.");
@@ -249,10 +280,66 @@ function LogStudy({
             ))}
           </div>
         </fieldset>
-        {topic && (
-          <p className="small muted">
-            Topic: {topics.find((t) => t.id === topic)?.title}
-          </p>
+        {courseTopics.length > 0 && (
+          <fieldset className="study-log-topics">
+            <legend>
+              Topics you studied{" "}
+              <span className="small muted">
+                · rate the ones you covered; “Got it” takes it off your review
+                list
+              </span>
+            </legend>
+            <ul>
+              {courseTopics
+                .toSorted(
+                  (a, b) =>
+                    Number(b.id === topic) - Number(a.id === topic) ||
+                    Number(a.mastery === "mastered") -
+                      Number(b.mastery === "mastered"),
+                )
+                .map((t) => {
+                  const now = rated[t.id];
+                  return (
+                    <li key={t.id}>
+                      <span className="study-topic-title">
+                        {t.title}
+                        {!now && t.mastery === "mastered" && (
+                          <span className="small muted"> · mastered</span>
+                        )}
+                        {!now && t.mastery === "needs_review" && (
+                          <span className="small muted"> · to review</span>
+                        )}
+                      </span>
+                      <span
+                        className="study-levels"
+                        role="radiogroup"
+                        aria-label={`How well you know ${t.title}`}
+                      >
+                        {LEVELS.map(([value, text]) => (
+                          <button
+                            type="button"
+                            key={value}
+                            role="radio"
+                            aria-checked={now === value}
+                            className={now === value ? "on" : ""}
+                            onClick={() =>
+                              setRated((r) => {
+                                const next = { ...r };
+                                if (next[t.id] === value) delete next[t.id];
+                                else next[t.id] = value;
+                                return next;
+                              })
+                            }
+                          >
+                            {text}
+                          </button>
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+            </ul>
+          </fieldset>
         )}
         <label className="study-log-minutes">
           Minutes
