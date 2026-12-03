@@ -17,12 +17,17 @@ export async function GET(request: Request) {
     const name = new URL(request.url).searchParams.get("name") ?? "";
     const entry = Object.hasOwn(PORTRAITS, name) ? PORTRAITS[name] : null;
     if (!entry) throw new ApiError(404, "Not found.");
-    const image = await fetch(`https://upload.wikimedia.org/${entry[0]}`, {
-      headers: { "User-Agent": AGENT },
-      next: { revalidate: MONTH },
-      signal: AbortSignal.timeout(8000),
-      redirect: "error",
-    });
+    const get = (host: string) =>
+      fetch(`https://${host}/${entry[0]}`, {
+        headers: { "User-Agent": AGENT },
+        next: { revalidate: MONTH },
+        signal: AbortSignal.timeout(8000),
+        redirect: "error",
+      });
+    // Two Wikimedia image hosts serve the same files; try the other if one
+    // is busy.
+    let image = await get("thumb.wikimedia.org");
+    if (!image.ok) image = await get("upload.wikimedia.org");
     const type = image.headers.get("content-type") ?? "";
     if (!image.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type))
       throw new ApiError(404, "No portrait.");
