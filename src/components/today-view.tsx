@@ -29,6 +29,7 @@ import { realWorkspace } from "@/lib/real-workspace";
 import { announceChange } from "@/lib/workspace-change";
 import type { Idea } from "@/lib/life-ideas";
 import { quoteFor } from "@/lib/daily-quote";
+import { QuotePortrait } from "./quote-portrait";
 import type { Goal, Task } from "@/lib/schemas";
 import { useWorkspace } from "./workspace-provider";
 import { useFocusSession } from "./focus-session-provider";
@@ -231,6 +232,30 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       )) as { data: Task };
       notify("Done", async () => {
         await mutate("tasks", task.id, taskValues(task), r.data.version);
+      });
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Couldn’t save that.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /** A review topic you know now: off the list until you say otherwise. */
+  async function markTopic(id: string) {
+    setBusy("topic:" + id);
+    const set = (mastery: string) =>
+      request("/api/v1/academics/topic-mastery", {
+        method: "POST",
+        body: JSON.stringify({ topics: [{ topic_id: id, mastery }] }),
+      });
+    try {
+      await set("mastered");
+      await briefing.reload();
+      announceChange(["academics"]);
+      notify("Marked as known", async () => {
+        await set("needs_review");
+        await briefing.reload();
+        announceChange(["academics"]);
       });
     } catch (e) {
       notify(e instanceof Error ? e.message : "Couldn’t save that.");
@@ -463,6 +488,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
         key: `topic:${t.course_id}:${i}:${t.title}`,
         kind: "topic",
         id: t.course_id,
+        topic_id: (t as { id?: string }).id,
         task_id: null,
         title: `Review ${t.title}`,
         label:
@@ -580,10 +606,13 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
             ))}
         </div>
         <figure className="td-quote" aria-label="Quote of the day">
-          <blockquote>“{quote.text}”</blockquote>
-          <figcaption>
-            <b>{quote.by}</b> · {quote.role}
-          </figcaption>
+          <QuotePortrait name={quote.by} />
+          <div>
+            <blockquote>“{quote.text}”</blockquote>
+            <figcaption>
+              <b>{quote.by}</b> · {quote.role}
+            </figcaption>
+          </div>
         </figure>
         <div className="td-greet-row">
           <div>
@@ -794,6 +823,20 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                       aria-label={`Mark ${choiceTask.title} done`}
                     >
                       <Check size={15} aria-hidden /> Done
+                    </button>
+                  )}
+                  {choice.item.kind === "topic" && choice.item.topic_id && (
+                    <button
+                      className="td-btn td-btn-outline"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void leaving.run(choice.item.key, () =>
+                          markTopic(choice.item.topic_id!),
+                        )
+                      }
+                      aria-label={`I know ${choice.item.title.replace(/^Review /, "")} now`}
+                    >
+                      <Check size={15} aria-hidden /> Got it
                     </button>
                   )}
                   {!choiceTask && choice.item.kind === "assessment" && (

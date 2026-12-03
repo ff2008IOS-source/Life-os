@@ -66,4 +66,26 @@ test("Today opens with a quote, and coursework with nothing to submit can be mar
     done: false,
   });
   expect(await state()).toBe("not_submitted");
+
+  // Preparing to meet someone: without Gemini set up, research says so and
+  // nothing is saved; the card itself still saves.
+  await page.goto("/areas/career");
+  const career = page.getByRole("region", { name: "Career" });
+  await career.getByRole("button", { name: "Prepare to meet someone" }).click();
+  const prep = page.getByRole("dialog");
+  await prep.getByLabel("Name").fill("[TEST] Prep Person");
+  await prep.getByLabel("Organization").fill("Example Club");
+  await prep.getByRole("button", { name: "Search the web" }).click();
+  await expect(prep.getByRole("alert")).toContainText(/Gemini/);
+  await prep.getByRole("button", { name: "Add to People" }).click();
+  await expect(prep).toHaveCount(0);
+  const people = (
+    await (await page.request.get("/api/v1/career/records")).json()
+  ).contacts as { id: string; name: string; organization: string }[];
+  const saved = people.find((c) => c.name === "[TEST] Prep Person")!;
+  expect(saved.organization).toBe("Example Club");
+  await post("/api/v1/career/records", {
+    action: "archive_contact",
+    id: saved.id,
+  });
 });

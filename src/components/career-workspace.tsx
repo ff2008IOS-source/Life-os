@@ -7,7 +7,9 @@ import {
   Pencil,
   MessageSquare,
   Award,
+  Sparkles,
 } from "lucide-react";
+import { PeoplePrep } from "./people-prep";
 import { calendarRequest } from "./use-calendar";
 import { Modal } from "./dialog";
 import { friendlyDate } from "@/lib/dates";
@@ -691,6 +693,7 @@ export function CareerWorkspace() {
   } | null>(null);
   const [person, setPerson] = useState<Contact | null | "new">(null);
   const [log, setLog] = useState<Contact | null>(null);
+  const [prep, setPrep] = useState<Contact | null | "new">(null);
   const [evidence, setEvidence] = useState<Entry | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const of = useMemo(
@@ -736,9 +739,14 @@ export function CareerWorkspace() {
         <div className="career-section">
           <div className="career-section-head">
             <h2>People</h2>
-            <button className="td-link" onClick={() => setPerson("new")}>
-              <Plus size={14} aria-hidden /> Add person
-            </button>
+            <span className="career-head-actions">
+              <button className="td-link" onClick={() => setPrep("new")}>
+                <Sparkles size={14} aria-hidden /> Prepare to meet someone
+              </button>
+              <button className="td-link" onClick={() => setPerson("new")}>
+                <Plus size={14} aria-hidden /> Add person
+              </button>
+            </span>
           </div>
           <ul className="career-list">
             {data.contacts.map((c) => {
@@ -812,6 +820,13 @@ export function CareerWorkspace() {
                     )}
                   </div>
                   <div className="career-actions">
+                    <button
+                      className="td-btn td-btn-ghost td-btn-sm"
+                      onClick={() => setPrep(c)}
+                      aria-label={`Prepare to meet ${c.name}`}
+                    >
+                      <Sparkles size={14} aria-hidden /> Prep
+                    </button>
                     <button
                       className="td-btn td-btn-ghost td-btn-sm"
                       onClick={() => setLog(c)}
@@ -1084,6 +1099,13 @@ export function CareerWorkspace() {
       )}
       {log && (
         <LogConversation contact={log} act={act} onClose={() => setLog(null)} />
+      )}
+      {prep && (
+        <PeoplePrep
+          contact={prep === "new" ? null : prep}
+          act={act}
+          onClose={() => setPrep(null)}
+        />
       )}
       {evidence && (
         <EvidenceEditor

@@ -1113,6 +1113,65 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.study-log-topics {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.study-log-topics legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.study-log-topics ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.study-log-topics li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.study-topic-title {
+  font-size: 14px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.study-levels {
+  display: inline-flex;
+  gap: 4px;
+}
+.study-levels button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.study-levels button.on {
+  background: var(--area-study);
+  border-color: var(--area-study);
+  color: var(--surface);
+  font-weight: 600;
+}
+.study-levels button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .study-log-minutes {
   max-width: 140px;
 }

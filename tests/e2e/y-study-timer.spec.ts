@@ -33,6 +33,15 @@ test("study timer starts, pauses, follows the account and logs to the course nam
       })
     ).json()
   ).data;
+  const topic = (
+    await (
+      await post("/api/v1/study_topics", {
+        course_id: course.id,
+        title: "Chapter 7 money multiplier",
+        mastery: "needs_review",
+      })
+    ).json()
+  ).data;
   const academics = await (await page.request.get("/api/v1/academics")).json();
   const before = academics.study_sessions.length;
 
@@ -65,6 +74,15 @@ test("study timer starts, pauses, follows the account and logs to the course nam
     .fill(`${course.code} practice questions and flashcards`);
   await expect(dialog.getByRole("radio", { name: course.code })).toBeChecked();
   await expect(dialog.getByText(/picked from/)).toBeVisible();
+  // Topics of the picked course can be rated; "Got it" checks one off.
+  const rate = dialog.getByRole("radiogroup", {
+    name: "How well you know Chapter 7 money multiplier",
+  });
+  await rate.getByRole("radio", { name: "Got it" }).click();
+  await expect(rate.getByRole("radio", { name: "Got it" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   await dialog.getByRole("button", { name: `Log to ${course.code}` }).click();
   await expect(dialog).toHaveCount(0);
   await expect(
@@ -77,4 +95,7 @@ test("study timer starts, pauses, follows the account and logs to the course nam
   );
   expect(logged.course_id).toBe(course.id);
   expect(logged.actual_minutes).toBeGreaterThanOrEqual(1);
+  expect(
+    after.study_topics.find((t: { id: string }) => t.id === topic.id).mastery,
+  ).toBe("mastered");
 });
