@@ -36,6 +36,7 @@ export async function GET(request: Request) {
       {
         headers: { "User-Agent": AGENT, Accept: "application/json" },
         next: { revalidate: MONTH },
+        signal: AbortSignal.timeout(8000),
       },
     );
     if (!summary.ok) throw new ApiError(404, "No portrait.");
@@ -52,6 +53,7 @@ export async function GET(request: Request) {
     const image = await fetch(url, {
       headers: { "User-Agent": AGENT },
       next: { revalidate: MONTH },
+      signal: AbortSignal.timeout(8000),
     });
     const type = image.headers.get("content-type") ?? "";
     if (!image.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type))
@@ -66,6 +68,12 @@ export async function GET(request: Request) {
       },
     });
   } catch (e) {
+    // Wikipedia unreachable: no portrait, the page shows initials instead.
+    if (e instanceof TypeError || (e as Error)?.name === "TimeoutError")
+      return new Response(null, {
+        status: 404,
+        headers: { "Cache-Control": "private, max-age=3600" },
+      });
     return failure(e);
   }
 }
