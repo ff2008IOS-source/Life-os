@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loggedAi } from "@/lib/ai/usage-log";
 import { z } from "zod";
 import { formatInTimeZone } from "date-fns-tz";
 import { authorized, ApiError } from "@/lib/auth";
@@ -129,7 +130,9 @@ export async function POST(request: Request) {
     const owner = await ownerContext(db, user.id);
     if (x.mode === "research") {
       const found = parseResearch(
-        await gemini(researchRequest(x.person, owner)),
+        await loggedAi(user.id, "people_research", "gemini", () =>
+          gemini(researchRequest(x.person, owner)),
+        ),
       );
       if (!found)
         throw new ApiError(
@@ -148,8 +151,10 @@ export async function POST(request: Request) {
       "yyyy-MM-dd",
     );
     const reply = parseChat(
-      await gemini(
-        chatRequest(x.person, owner, x.research, x.turns, x.message, today),
+      await loggedAi(user.id, "people_chat", "gemini", () =>
+        gemini(
+          chatRequest(x.person, owner, x.research, x.turns, x.message, today),
+        ),
       ),
     );
     if (!reply)

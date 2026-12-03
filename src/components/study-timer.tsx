@@ -6,6 +6,7 @@ import { calendarRequest } from "./use-calendar";
 import { Modal } from "./dialog";
 import { Button } from "./ui/button";
 import { matchStudy } from "@/lib/study-match";
+import { clearTimerNotice, showTimerNotice } from "@/lib/timer-notice";
 
 type TimerState = {
   started_at: string;
@@ -60,6 +61,16 @@ export function StudyTimer() {
     return () => clearInterval(id);
   }, [timer]);
   const ms = timer ? elapsed(timer, now) : 0;
+  // A quiet "studying now" notification on this device while it runs.
+  const noticeKey = timer
+    ? `${timer.started_at}|${timer.paused_at ?? ""}|${timer.paused_ms}`
+    : "";
+  useEffect(() => {
+    if (timer) void showTimerNotice(timer);
+    else void clearTimerNotice();
+    // Only when the timer's state changes, not every second.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noticeKey]);
 
   if (!timer)
     return (

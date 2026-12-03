@@ -4,7 +4,9 @@ import {
   linkedInSearch,
   parseChat,
   parseResearch,
+  researchCard,
   researchRequest,
+  withWebNotes,
 } from "@/lib/assistant/people-prep";
 
 const owner = { goals: ["Play pro"], career: [], skills: [], targets: [] };
@@ -93,6 +95,37 @@ describe("people prep", () => {
   it("links a LinkedIn people search, not a guessed profile", () => {
     expect(linkedInSearch({ name: "Ada Example", organization: "Acme" })).toBe(
       "https://www.linkedin.com/search/results/people/?keywords=Ada%20Example%20Acme",
+    );
+  });
+  it("reads the card fields the web found, and drops them without sources", () => {
+    const body =
+      '{"identity":"confident","summary":"Coach at Acme.","background":["Coach at Acme since 2020"],"card":{"organization":"Acme FC","role":"Head Coach"}}';
+    const found = parseResearch(
+      reply(body, {
+        groundingChunks: [
+          { web: { uri: "https://example.com/p", title: "x" } },
+        ],
+      }),
+    )!;
+    expect(researchCard(found.research)).toEqual({
+      organization: "Acme FC",
+      role: "Head Coach",
+      notes: ["Coach at Acme.", "Coach at Acme since 2020"],
+    });
+    expect(parseResearch(reply(body))!.research.card).toEqual({});
+  });
+  it("replaces the web block in notes instead of piling it up", () => {
+    const once = withWebNotes("Met at the career fair\n• Likes data", [
+      "Coach at Acme.",
+    ]);
+    expect(once).toBe(
+      "From the web:\n◦ Coach at Acme.\n\nMet at the career fair\n• Likes data",
+    );
+    const twice = withWebNotes(once + "\n• Follow up Friday", [
+      "Head Coach at Acme FC.",
+    ]);
+    expect(twice).toBe(
+      "From the web:\n◦ Head Coach at Acme FC.\n\nMet at the career fair\n• Likes data\n• Follow up Friday",
     );
   });
 });

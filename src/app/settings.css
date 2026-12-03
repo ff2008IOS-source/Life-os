@@ -1813,3 +1813,120 @@
 .review-classic {
   margin-top: var(--space-4);
 }
+
+/* AI requests: per day and where they go */
+.ai-usage {
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.ai-usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ai-usage-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.ai-usage-today {
+  margin: 0;
+}
+.ai-usage-today b {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.ai-usage-bars {
+  list-style: none;
+  margin: var(--space-3) 0 var(--space-1);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  height: 96px;
+  align-items: end;
+}
+.ai-usage-bars li {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 4px;
+}
+.ai-usage-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 2px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border);
+}
+.ai-usage-gemini {
+  background: var(--accent);
+}
+.ai-usage-groq {
+  background: #c98a2b;
+}
+.ai-usage-day {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.ai-usage-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+.ai-usage-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.ai-usage-dot + .ai-usage-dot,
+.ai-usage-key .ai-usage-dot:not(:first-child) {
+  margin-left: var(--space-2);
+}
+.ai-usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.ai-usage-table th,
+.ai-usage-table td {
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.ai-usage-table th:nth-child(n + 3),
+.ai-usage-table td:nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ai-usage-where {
+  margin: var(--space-3) 0 0;
+  padding-left: 1.1em;
+  color: var(--secondary);
+}
+
+.push-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+}
+.push-cta p {
+  margin: var(--space-1) 0 0;
+  max-width: 52ch;
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loggedAi } from "@/lib/ai/usage-log";
 import { z } from "zod";
 import { authorized, ApiError } from "@/lib/auth";
 import { checkMutation, dbError, failure, readJson } from "@/lib/http";
@@ -219,7 +220,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ token: await rotateIntakeToken(user.id) });
     if (x.action === "read_mark")
       return NextResponse.json(
-        await readMarkFromImage(x.image, x.assessment ?? null),
+        await loggedAi(user.id, "mark_reader", "groq", () =>
+          readMarkFromImage(x.image, x.assessment ?? null),
+        ),
       );
     if (x.action === "record_mark" || x.action === "move_date") {
       const a = await db

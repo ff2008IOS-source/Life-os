@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loggedAi } from "@/lib/ai/usage-log";
 import { z } from "zod";
 import { authorized } from "@/lib/auth";
 import { checkMutation, dbError, failure, readJson } from "@/lib/http";
@@ -130,12 +131,14 @@ export async function POST(request: Request) {
       if (aiConfigured() && !aiNote) {
         try {
           found = (
-            await structuredJson({
-              system: topicSystem,
-              user: `Document: ${doc.title}\n\n${text}`,
-              schema: topicReply,
-              name: "study_topics",
-            })
+            await loggedAi(user.id, "study_topics", "groq", () =>
+              structuredJson({
+                system: topicSystem,
+                user: `Document: ${doc.title}\n\n${text}`,
+                schema: topicReply,
+                name: "study_topics",
+              }),
+            )
           ).topics;
           usedAi = true;
         } catch (e) {

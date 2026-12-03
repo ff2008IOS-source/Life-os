@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { orderTerms, visibleCourses } from "@/lib/course-visibility";
 import { CountdownRing, GradeRing, RollingNumber, SignalBars } from "./living";
 import { SyllabusReference } from "./syllabus-reference";
@@ -775,6 +776,9 @@ export function AcademicsPanel({
                         <Plus size={12} />
                         Log a session
                       </Button>
+                      <Link className="td-link" href="/study">
+                        See your whole study log
+                      </Link>
                     </>
                   )}
                 </section>
