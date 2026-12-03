@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { calendarRequest } from "./use-calendar";
 import { Button } from "./ui/button";
+import { AiUsageCard } from "./ai-usage-card";
 
 type State = {
   settings?: {
@@ -50,8 +51,11 @@ export function AiReviewSettings() {
           : state.configured
             ? "Gemini connected."
             : "Gemini isn't connected yet: add GEMINI_API_KEY in Vercel, then redeploy."}
-        {state?.usage ? ` · ${state.usage.requests} messages today.` : ""}
+        {state?.usage
+          ? ` · ${state.usage.requests} of ${state.settings?.daily_limit ?? "–"} review and Ask messages used today.`
+          : ""}
       </p>
+      <AiUsageCard />
       <form
         key={JSON.stringify(state?.settings ?? null)}
         className="academic-form"

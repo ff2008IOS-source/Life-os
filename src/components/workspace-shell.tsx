@@ -35,6 +35,7 @@ import {
   TrendingUp,
   ArrowLeft,
   Compass,
+  Timer,
 } from "lucide-react";
 import { useWorkspace } from "./workspace-provider";
 import { Button } from "./ui/button";
@@ -78,6 +79,12 @@ const allPages = [
   { label: "Projects", href: "/areas/projects", icon: Layers3 },
   { label: "Goals", href: "/goals", icon: Target },
   { label: "Reviews", href: "/reviews", icon: BookOpen },
+  {
+    label: "Study log",
+    href: "/study",
+    icon: Timer,
+    keywords: "study timer sessions hours streak",
+  },
   {
     label: "Take me on a tutorial",
     href: "/settings?tour=start",
@@ -250,6 +257,14 @@ export function WorkspaceShell({
           >
             <ChartNoAxesCombined />
             <span>Insights</span>
+          </Link>
+          <Link
+            className={`nav-link ${path === "/study" ? "active" : ""}`}
+            href="/study"
+            title="Study log"
+          >
+            <Timer />
+            <span>Study log</span>
           </Link>
         </nav>
         <div className="sidebar-bottom">

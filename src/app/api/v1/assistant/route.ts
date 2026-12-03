@@ -1,4 +1,5 @@
 import { requireSundayReview } from "@/lib/review-access";
+import { loggedAi } from "@/lib/ai/usage-log";
 import {
   reviewContext,
   savedReviewContext,
@@ -464,13 +465,19 @@ export async function POST(request: Request) {
             },
           ])
           .filter((t) => t.text);
-        const g = await geminiAnswer(
-          x.question,
-          rich,
-          turns,
-          { now: new Date().toISOString(), timezone: zone },
-          fetch,
-          x.review_id ? "debrief" : "coach",
+        const g = await loggedAi(
+          user.id,
+          x.review_id ? "weekly_review" : "ask",
+          "gemini",
+          () =>
+            geminiAnswer(
+              x.question,
+              rich,
+              turns,
+              { now: new Date().toISOString(), timezone: zone },
+              fetch,
+              x.review_id ? "debrief" : "coach",
+            ),
         );
         result = {
           response: g.response,
@@ -484,21 +491,13 @@ export async function POST(request: Request) {
         if (!(e instanceof AssistantProviderError) || x.review_id) throw e;
         // Basic questions may fall back to Groq.
         const fallback = prepareGroqRequest(x.question, ordered, 8000, mode);
-        result = await groqAnswer(
-          x.question,
-          ordered,
-          fetch,
-          fallback.budget,
-          mode,
+        result = await loggedAi(user.id, "ask", "groq", () =>
+          groqAnswer(x.question, ordered, fetch, fallback.budget, mode),
         );
       }
     } else
-      result = await groqAnswer(
-        x.question,
-        ordered,
-        fetch,
-        prepared!.budget,
-        mode,
+      result = await loggedAi(user.id, "ask", "groq", () =>
+        groqAnswer(x.question, ordered, fetch, prepared!.budget, mode),
       );
     const total = usedGemini
       ? 0

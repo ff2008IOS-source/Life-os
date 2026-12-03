@@ -1156,3 +1156,278 @@
 .insight-numbers {
   margin: 12px 0 16px;
 }
+
+/* Study log: the hero poster, 24-hour clock, course bars and heat map. */
+.study-log-page {
+  display: grid;
+  gap: var(--space-5);
+}
+.sl-hero {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  color: #fff;
+  background:
+    radial-gradient(circle at 85% 20%, #ffffff26 0 18%, transparent 19%),
+    linear-gradient(135deg, var(--poster-study));
+}
+.sl-hero h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: inherit;
+}
+.sl-eyebrow {
+  margin: 0 0 var(--space-1);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.sl-big {
+  display: block;
+  font-size: clamp(2.2rem, 7vw, 3.4rem);
+  line-height: 1.05;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sl-sub {
+  margin: var(--space-1) 0 0;
+  opacity: 0.9;
+}
+.sl-badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-2);
+}
+.sl-badges li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: #ffffff1f;
+}
+.sl-badges b {
+  font-size: 1.1rem;
+}
+.sl-badges span {
+  grid-column: 2;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.sl-empty {
+  padding: var(--space-6);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+.sl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-5);
+}
+.sl-card {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+.sl-card h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1rem;
+}
+.sl-clock {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.sl-clock svg {
+  width: min(100%, 300px);
+  height: auto;
+}
+.sl-clock-face {
+  fill: color-mix(in srgb, var(--area-study) 6%, var(--surface));
+  stroke: var(--border);
+}
+.sl-clock-core {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.sl-tick {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.sl-hour {
+  font-size: 10px;
+  fill: var(--muted);
+}
+.sl-arc {
+  opacity: 0.9;
+  animation: sl-draw 600ms ease-out both;
+}
+@keyframes sl-draw {
+  from {
+    opacity: 0;
+    stroke-dasharray: 0 999;
+  }
+  to {
+    opacity: 0.9;
+    stroke-dasharray: 999 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-arc {
+    animation: none;
+  }
+}
+.sl-stack {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  margin-bottom: var(--space-3);
+  gap: 2px;
+}
+.sl-courses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.sl-courses li {
+  display: grid;
+  grid-template-columns: 10px minmax(64px, auto) 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+}
+.sl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.sl-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+.sl-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.sl-mins {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sl-heat-wrap {
+  overflow-x: auto;
+}
+.sl-heat {
+  display: flex;
+  gap: 3px;
+  width: max-content;
+}
+.sl-heat-week {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+}
+.sl-heat-day {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--surface-hover);
+}
+.sl-heat-day.l1 {
+  background: color-mix(in srgb, var(--area-study) 30%, var(--surface));
+}
+.sl-heat-day.l2 {
+  background: color-mix(in srgb, var(--area-study) 55%, var(--surface));
+}
+.sl-heat-day.l3 {
+  background: color-mix(in srgb, var(--area-study) 80%, var(--surface));
+}
+.sl-heat-day.l4 {
+  background: var(--area-study);
+}
+.sl-heat-day.lx {
+  background: transparent;
+  outline: 1px dashed var(--border);
+  outline-offset: -1px;
+}
+.sl-heat-day.today {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.sl-heat-key {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: var(--space-2) 0 0;
+}
+.sl-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.sl-days h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 0.9rem;
+}
+.sl-days ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.sl-session {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--c);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--c) 7%, var(--surface));
+}
+.sl-chip {
+  font-weight: 650;
+  font-size: 0.8rem;
+  color: var(--c);
+}
+.sl-when {
+  color: var(--secondary);
+  font-size: 0.85rem;
+}
+.sl-len {
+  font-variant-numeric: tabular-nums;
+}
+.sl-what {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  color: var(--secondary);
+}
+.sl-clock-mid {
+  font-size: 11px;
+  fill: var(--muted);
+  letter-spacing: 0.06em;
+}
+.sl-hour {
+  font-size: 11px;
+  font-weight: 600;
+}

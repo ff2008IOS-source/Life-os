@@ -97,6 +97,45 @@ export function NotificationsPanel({
       body: JSON.stringify(body),
     });
   }
+  /**
+   * Connect this device for push, and turn push on for deadlines and the
+   * weekly review if no category has it yet, so it works in one tap.
+   */
+  async function enablePush() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window))
+      throw Error(
+        "On iPhone or iPad: tap Share → Add to Home Screen, open Life OS from its new icon, then tap this again.",
+      );
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted")
+      throw Error(
+        "Notifications are blocked for Life OS. Allow them in your device settings, then try again.",
+      );
+    await navigator.serviceWorker.register("/sw.js");
+    const registration = await navigator.serviceWorker.ready;
+    const key = data!.push_public_key!.replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(key), (c) => c.charCodeAt(0));
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: bytes,
+    });
+    await post({ action: "subscribe", subscription: subscription.toJSON() });
+    if (!prefs.some((p) => p.push_enabled))
+      for (const p of prefs.filter((p) =>
+        ["deadlines", "weekly_review"].includes(p.category),
+      ))
+        await post({
+          action: "preferences",
+          category: p.category,
+          in_app_enabled: p.in_app_enabled,
+          push_enabled: true,
+          quiet_start: p.quiet_start,
+          quiet_end: p.quiet_end,
+        });
+    setMessage(
+      "This device will now get Life OS notifications. Send a test to check.",
+    );
+  }
   return (
     <div className="stack">
       {!historyOnly && (
@@ -229,56 +268,27 @@ export function NotificationsPanel({
                   </tbody>
                 </table>
               </div>
-              <p className="small muted">
-                {data?.device_count ?? 0} device
-                {data?.device_count === 1 ? "" : "s"} connected for push.
-              </p>
+              <div className="push-cta">
+                <div>
+                  <b>Notifications on your phone</b>
+                  <p className="small muted">
+                    {data?.device_count
+                      ? `${data.device_count} device${data.device_count === 1 ? "" : "s"} connected.`
+                      : "No device connected yet."}{" "}
+                    On iPhone, add Life OS to your Home Screen first (Share →
+                    Add to Home Screen) and open it from that icon.
+                  </p>
+                </div>
+                <Button
+                  disabled={busy || !data?.push_public_key}
+                  onClick={() => void act(enablePush)}
+                >
+                  Turn on for this device
+                </Button>
+              </div>
               <details>
                 <summary className="text-link">Devices and test</summary>
                 <div className="career-import-actions">
-                  <Button
-                    disabled={busy || !data?.push_public_key}
-                    onClick={() =>
-                      void act(async () => {
-                        if (
-                          !("serviceWorker" in navigator) ||
-                          !("PushManager" in window)
-                        )
-                          throw Error(
-                            "On iPad: Share → Add to Home Screen, then open Life OS from its new icon to enable push.",
-                          );
-                        const permission =
-                          await Notification.requestPermission();
-                        if (permission !== "granted")
-                          throw Error(
-                            "Notification permission was not granted. Enable it in device settings if you want push.",
-                          );
-                        await navigator.serviceWorker.register("/sw.js");
-                        const registration =
-                          await navigator.serviceWorker.ready;
-                        const key = data!
-                          .push_public_key!.replace(/-/g, "+")
-                          .replace(/_/g, "/");
-                        const bytes = Uint8Array.from(atob(key), (c) =>
-                          c.charCodeAt(0),
-                        );
-                        const subscription =
-                          await registration.pushManager.subscribe({
-                            userVisibleOnly: true,
-                            applicationServerKey: bytes,
-                          });
-                        await post({
-                          action: "subscribe",
-                          subscription: subscription.toJSON(),
-                        });
-                        setMessage(
-                          "Device connected. Enable Push for a category above, then send a test.",
-                        );
-                      })
-                    }
-                  >
-                    Enable push on this device
-                  </Button>
                   <Button
                     variant="outline"
                     disabled={busy}

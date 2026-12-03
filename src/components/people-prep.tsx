@@ -1,13 +1,15 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Search, Send, Sparkles } from "lucide-react";
 import { Modal } from "./dialog";
 import { Button } from "./ui/button";
 import { calendarRequest } from "./use-calendar";
-import type {
-  ChatReply,
-  ResearchReply,
-  WebSource,
+import {
+  researchCard,
+  withWebNotes,
+  type ChatReply,
+  type ResearchReply,
+  type WebSource,
 } from "@/lib/assistant/people-prep";
 
 type Person = {
@@ -62,13 +64,20 @@ export function PeoplePrep({
     next_follow_up_date: contact?.next_follow_up_date ?? "",
   });
   const [filled, setFilled] = useState<Set<string>>(new Set());
+  const [webFilled, setWebFilled] = useState<Set<string>>(new Set());
   const [found, setFound] = useState<Research | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [points, setPoints] = useState<string[]>([]);
   const [busy, setBusy] = useState<"" | "research" | "chat" | "save">("");
   const [error, setError] = useState("");
+  const [applied, setApplied] = useState(false);
   const log = useRef<HTMLOListElement>(null);
+  // The card as last set, so async replies merge into what's on screen now.
+  const cardNow = useRef(card);
+  useEffect(() => {
+    cardNow.current = card;
+  }, [card]);
   const person = {
     name: card.name.trim(),
     organization: card.organization || null,
@@ -88,17 +97,45 @@ export function PeoplePrep({
         .slice(0, 4000),
     }));
 
+  /** Overwrite the card with what the web found about this person. */
+  function applyWebDetails(r: ResearchReply) {
+    const web = researchCard(r);
+    const changed = new Set<string>();
+    const c = cardNow.current;
+    const next = { ...c };
+    if (web.organization && web.organization !== c.organization) {
+      next.organization = web.organization;
+      changed.add("organization");
+    }
+    if (web.role && web.role !== c.role) {
+      next.role = web.role;
+      changed.add("role");
+    }
+    const notes = withWebNotes(c.notes, web.notes);
+    if (notes !== c.notes) {
+      next.notes = notes;
+      changed.add("notes");
+    }
+    cardNow.current = next;
+    setCard(next);
+    setWebFilled((s) => new Set([...s, ...changed]));
+    setFilled((s) => new Set([...s].filter((k) => !changed.has(k))));
+    setApplied(true);
+  }
+
   async function research() {
     if (!person.name) return setError("Add their name first.");
     setBusy("research");
     setError("");
+    setApplied(false);
     try {
-      setFound(
-        await calendarRequest<Research>("/api/v1/people/prep", {
-          method: "POST",
-          body: JSON.stringify({ mode: "research", person }),
-        }),
-      );
+      const result = await calendarRequest<Research>("/api/v1/people/prep", {
+        method: "POST",
+        body: JSON.stringify({ mode: "research", person }),
+      });
+      setFound(result);
+      if (result.research.identity === "confident")
+        applyWebDetails(result.research);
     } catch (e) {
       setError(e instanceof Error ? e.message : "The search didn't work.");
     } finally {
@@ -133,27 +170,28 @@ export function PeoplePrep({
       setTurns((t) => [...t, { role: "model", text: said || "Got it." }]);
       const f = reply.fields;
       const changed = new Set<string>();
-      setCard((c) => {
-        const next = { ...c };
-        for (const k of ["organization", "role", "how_met"] as const)
-          if (f[k] && f[k] !== c[k]) {
-            next[k] = f[k]!;
-            changed.add(k);
-          }
-        if (f.next_follow_up_date) {
-          next.next_follow_up_date = f.next_follow_up_date;
-          changed.add("next_follow_up_date");
+      const c = cardNow.current;
+      const next = { ...c };
+      for (const k of ["organization", "role", "how_met"] as const)
+        if (f[k] && f[k] !== c[k]) {
+          next[k] = f[k]!;
+          changed.add(k);
         }
-        if (f.add_notes?.length) {
-          next.notes = [c.notes.trim(), ...f.add_notes.map((l) => `• ${l}`)]
-            .filter(Boolean)
-            .join("\n")
-            .slice(0, 4000);
-          changed.add("notes");
-        }
-        return next;
-      });
+      if (f.next_follow_up_date) {
+        next.next_follow_up_date = f.next_follow_up_date;
+        changed.add("next_follow_up_date");
+      }
+      if (f.add_notes?.length) {
+        next.notes = [c.notes.trim(), ...f.add_notes.map((l) => `• ${l}`)]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 4000);
+        changed.add("notes");
+      }
+      cardNow.current = next;
+      setCard(next);
       setFilled((s) => new Set([...s, ...changed]));
+      setWebFilled((s) => new Set([...s].filter((k) => !changed.has(k))));
       if (reply.talking_points.length)
         setPoints((p) => [...new Set([...p, ...reply.talking_points])]);
       requestAnimationFrame(() =>
@@ -193,14 +231,22 @@ export function PeoplePrep({
     }
   }
 
+  const tag = (k: string) =>
+    webFilled.has(k) ? (
+      <span className="prep-tag">from the web</span>
+    ) : filled.has(k) ? (
+      <span className="prep-tag">from chat</span>
+    ) : null;
   const field = (
     k: keyof typeof card,
     label: string,
     props: Record<string, unknown> = {},
   ) => (
-    <label className={filled.has(k) ? "prep-filled" : undefined}>
+    <label
+      className={filled.has(k) || webFilled.has(k) ? "prep-filled" : undefined}
+    >
       {label}
-      {filled.has(k) && <span className="prep-tag">from chat</span>}
+      {tag(k)}
       <input
         value={card[k]}
         onChange={(e) => set(k)(e.currentTarget.value)}
@@ -230,9 +276,15 @@ export function PeoplePrep({
             maxLength: 1000,
             placeholder: "e.g. SFU alum, spoke at the Beedie career fair",
           })}
-          <label className={filled.has("notes") ? "prep-filled" : undefined}>
+          <label
+            className={
+              filled.has("notes") || webFilled.has("notes")
+                ? "prep-filled"
+                : undefined
+            }
+          >
             Notes
-            {filled.has("notes") && <span className="prep-tag">from chat</span>}
+            {tag("notes")}
             <textarea
               rows={4}
               value={card.notes}
@@ -304,21 +356,21 @@ export function PeoplePrep({
                   Search LinkedIn for {person.name}{" "}
                   <ExternalLink size={12} aria-hidden />
                 </a>
-                {r.identity !== "not_found" && (
-                  <button
-                    type="button"
-                    className="td-link"
-                    onClick={() =>
-                      addNotes([
-                        ...(r.summary ? [r.summary] : []),
-                        ...r.talking_points
-                          .slice(0, 3)
-                          .map((t) => `Talk about: ${t}`),
-                      ])
-                    }
-                  >
-                    Add to notes
-                  </button>
+                {applied ? (
+                  <span className="small muted">
+                    Their card was updated from the web. Check it before you
+                    save.
+                  </span>
+                ) : (
+                  (r.identity === "confident" || r.identity === "likely") && (
+                    <button
+                      type="button"
+                      className="td-link"
+                      onClick={() => applyWebDetails(r)}
+                    >
+                      Use these details on their card
+                    </button>
+                  )
                 )}
               </div>
               {found.sources.length > 0 && (

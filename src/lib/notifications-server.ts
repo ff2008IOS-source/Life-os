@@ -165,7 +165,7 @@ export async function deliverPush(userId: string) {
     db.from("push_subscriptions").select("*").eq("user_id", userId),
     db
       .from("notifications")
-      .select("id,category,created_at")
+      .select("id,category,title,body,created_at")
       .eq("user_id", userId)
       .is("acknowledged_at", null)
       .gte("created_at", new Date(Date.now() - 86400000).toISOString())
@@ -206,8 +206,8 @@ export async function deliverPush(userId: string) {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: s.keys },
           JSON.stringify({
-            title: "Life OS",
-            body: "You have an update in your private workspace.",
+            title: String(n.title ?? "Life OS").slice(0, 120),
+            body: String(n.body ?? "").slice(0, 300),
             tag: n.id,
             url: "/notifications",
           }),

@@ -20,6 +20,7 @@ import { ReviewsPage } from "@/components/conversational-reviews-page";
 import { InsightsPage } from "@/components/insights-page";
 import { SettingsPage } from "@/components/settings-page";
 import { GrowthPage } from "@/components/growth-page";
+import { StudyLogPage } from "@/components/study-log-page";
 export const dynamic = "force-dynamic";
 export default async function Page({
   params,
@@ -51,6 +52,7 @@ export default async function Page({
       "goals",
       "reviews",
       "insights",
+      "study",
       "settings",
       "notifications",
       "more",
@@ -129,6 +131,8 @@ export default async function Page({
             <ConversationArchive />
           ) : page === "insights" ? (
             <InsightsPage />
+          ) : page === "study" ? (
+            <StudyLogPage />
           ) : page === "settings" ? (
             <SettingsPage
               initialCanvasOpen={query.canvas === "manage"}
