@@ -224,9 +224,9 @@ export const QUOTES: Quote[] = [
     role: "Roman poet",
   },
   {
-    text: "Anyone can hold the helm when the sea is calm.",
-    by: "Publilius Syrus",
-    role: "Roman writer",
+    text: "No one is useless in this world who lightens the burdens of another.",
+    by: "Charles Dickens",
+    role: "Novelist",
   },
   {
     text: "All things excellent are as difficult as they are rare.",

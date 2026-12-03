@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lifeIdeas } from "@/lib/life-ideas";
 import { withOwnerCompletion, gradeState } from "@/lib/academic-grades";
 import { QUOTES, quoteFor } from "@/lib/daily-quote";
+import { PORTRAITS } from "@/lib/quote-portraits";
 
 describe("lifeIdeas", () => {
   const base = {
@@ -141,5 +142,16 @@ describe("daily quote", () => {
       const b = quoteFor(new Date(day + 86400000).toISOString().slice(0, 10));
       expect(a.by).not.toBe(b.by);
     }
+  });
+});
+
+describe("quote portraits", () => {
+  it("every quote author has a checked portrait", () => {
+    const missing = [...new Set(QUOTES.map((q) => q.by))].filter(
+      (n) => !PORTRAITS[n],
+    );
+    expect(missing).toEqual([]);
+    for (const [path] of Object.values(PORTRAITS))
+      expect(path).toMatch(/^wikipedia\/(commons|en)\//);
   });
 });
