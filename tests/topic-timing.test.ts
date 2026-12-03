@@ -31,13 +31,6 @@ const psyc: TimingAssessment[] = [
     due_date: null,
     graded: true,
   },
-  {
-    course_id: "psyc",
-    title: "Exam 3",
-    due_at: null,
-    due_date: null,
-    graded: false,
-  },
 ];
 const econ: TimingAssessment[] = [
   {
@@ -67,9 +60,14 @@ const events = [
     start: Date.parse("2026-12-04T16:00:00Z"),
   },
 ];
+const final = {
+  course_id: "psyc",
+  title: "PSYC 100 Final Exam",
+  start: Date.parse("2026-12-13T02:00:00Z"),
+};
 
-describe("topics follow the exam calendar", () => {
-  it("sets aside topics whose exam has been written", () => {
+describe("only topics an upcoming assessment will test", () => {
+  it("keeps topics named for the next exam and drops tested or unplaced ones", () => {
     const out = timedTopics(
       [
         {
@@ -83,15 +81,26 @@ describe("topics follow the exam calendar", () => {
           notes: "From Econ 105 Midterm 2 Fall 2021 Solutions.pdf",
         },
         { course_id: "econ", title: "Aggregate demand", notes: "" },
+        { course_id: "econ", title: "IS-LM shifts", notes: "Exam 3 practice" },
       ],
       econ,
       events,
       NOW,
     );
-    expect(out.map((t) => t.title)).toEqual(["Aggregate demand"]);
-    expect(out[0].reason).toBe("Before ECON 115 · Exam 3");
+    expect(out.map((t) => t.title)).toEqual(["IS-LM shifts"]);
+    expect(out[0].reason).toBe("On ECON 115 · Exam 3");
   });
-  it("ties a chapter to the exam written after it was taught", () => {
+  it("ties a chapter taught since the last exam to the next dated exam", () => {
+    const dated = [
+      ...psyc,
+      {
+        course_id: "psyc",
+        title: "Exam 3",
+        due_at: "2026-12-10T21:30:00Z",
+        due_date: null,
+        graded: false,
+      },
+    ];
     const out = timedTopics(
       [
         {
@@ -105,13 +114,35 @@ describe("topics follow the exam calendar", () => {
           notes: "Unit / Week: Chapter 10",
         },
       ],
-      psyc,
+      dated,
       [],
       NOW,
     );
-    expect(out.map((t) => t.title)).toEqual(["Stress hormones"]);
+    expect(out.map((t) => [t.title, t.reason])).toEqual([
+      ["Stress hormones", "On Exam 3"],
+    ]);
   });
-  it("brings tested topics back when the next exam is the final", () => {
+  it("shows nothing for a course whose next exam has no date", () => {
+    const undated = [
+      ...psyc,
+      {
+        course_id: "psyc",
+        title: "Exam 3",
+        due_at: null,
+        due_date: null,
+        graded: false,
+      },
+    ];
+    expect(
+      timedTopics(
+        [{ course_id: "psyc", title: "Stress hormones", notes: "Chapter 10" }],
+        undated,
+        [],
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+  it("brings the whole course back for a final", () => {
     const out = timedTopics(
       [
         {
@@ -119,35 +150,25 @@ describe("topics follow the exam calendar", () => {
           title: "Depth cues",
           notes: "Unit / Week: Chapter 4",
         },
+        { course_id: "psyc", title: "Untagged review", notes: "" },
       ],
       psyc,
-      [
-        {
-          course_id: "psyc",
-          title: "PSYC 100 Final Exam",
-          start: Date.parse("2026-12-13T02:00:00Z"),
-        },
-      ],
+      [final],
       NOW,
     );
-    expect(out).toHaveLength(1);
-    expect(out[0].reason).toBe("Final prep: PSYC 100 Final Exam");
+    expect(out.map((t) => t.reason)).toEqual([
+      "Final prep: PSYC 100 Final Exam",
+      "Final prep: PSYC 100 Final Exam",
+    ]);
   });
   it("puts the course with the nearest exam first", () => {
     const out = timedTopics(
       [
         { course_id: "psyc", title: "Stress hormones", notes: "Chapter 10" },
-        { course_id: "econ", title: "Aggregate demand", notes: "" },
+        { course_id: "econ", title: "IS-LM shifts", notes: "Exam 3 practice" },
       ],
       [...psyc, ...econ],
-      [
-        ...events,
-        {
-          course_id: "psyc",
-          title: "PSYC 100 Final Exam",
-          start: Date.parse("2026-12-13T02:00:00Z"),
-        },
-      ],
+      [...events, final],
       NOW,
     );
     expect(out.map((t) => t.course_id)).toEqual(["econ", "psyc"]);

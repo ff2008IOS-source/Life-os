@@ -70,7 +70,7 @@ export type AgendaInput = {
 export type WorkItem = {
   key: string;
   /** "topic": a study topic to review (no task yet; starting creates one). */
-  kind: "assessment" | "task" | "topic";
+  kind: "assessment" | "task" | "topic" | "idea";
   id: string;
   task_id: string | null;
   title: string;
@@ -132,7 +132,14 @@ const MAX_BLOCK = 90;
 const BREAK = 10;
 /** Time to move, change or reset after a commitment before work starts. */
 const TRANSITION = 10;
-const DONE_STATES = ["submitted", "returned", "excused", "graded"];
+const DONE_STATES = [
+  "submitted",
+  "returned",
+  "excused",
+  "graded",
+  // Marked done by the owner: nothing to submit in Canvas.
+  "completed",
+];
 
 export function localDay(ms: number | Date, zone: string) {
   return formatInTimeZone(ms, zone, "yyyy-MM-dd");

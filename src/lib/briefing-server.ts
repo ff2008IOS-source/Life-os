@@ -1,3 +1,6 @@
+import { formatInTimeZone } from "date-fns-tz";
+import { withOwnerCompletion } from "./academic-grades";
+import { lifeIdeas, type IdeaInput } from "./life-ideas";
 import { reconcileAssessments } from "./assessment-identity";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -91,12 +94,12 @@ export async function loadBriefing(
     optional(
       "academics",
       () =>
-        loadBriefingRows<Assessment>(
+        loadBriefingRows<Assessment & { owner_completed_at?: string | null }>(
           db,
           user.id,
           "assessments",
-          "id,title,course_id,task_id,due_at,due_date,submission_state,verification_status,earned_score,maximum_score,weight,dropped,source_key,source_status,score_unit,version",
-        ),
+          "id,title,course_id,task_id,due_at,due_date,submission_state,verification_status,earned_score,maximum_score,weight,dropped,source_key,source_status,score_unit,version,owner_completed_at",
+        ).then(withOwnerCompletion),
       [],
     ),
     optional(
@@ -300,8 +303,63 @@ export async function loadBriefing(
     .update(String(Math.floor(Date.now() / 300000)))
     .digest("hex");
   const decisionRows = await decisionsPromise;
+  // Everything else worth doing in life, for "Other" on Today.
+  const [career, contacts] = await Promise.all([
+    optional(
+      "career",
+      async () => {
+        const r = await db
+          .from("career_entries")
+          .select("id,kind,title,status,due_date")
+          .eq("user_id", user.id)
+          .is("archived_at", null)
+          .limit(300);
+        if (r.error) throw r.error;
+        return r.data ?? [];
+      },
+      [] as IdeaInput["career"],
+    ),
+    optional(
+      "career",
+      async () => {
+        const r = await db
+          .from("contacts")
+          .select("id,name,next_follow_up_date")
+          .eq("user_id", user.id)
+          .is("archived_at", null)
+          .limit(500);
+        if (r.error) throw r.error;
+        return r.data ?? [];
+      },
+      [] as IdeaInput["contacts"],
+    ),
+  ]);
+  const ideas = lifeIdeas({
+    today: formatInTimeZone(new Date(), "America/Vancouver", "yyyy-MM-dd"),
+    assessments: reconcileAssessments(assessments).map((a) => ({
+      id: a.id,
+      title: a.title,
+      course: courses.find((c) => c.id === a.course_id)?.code ?? "Course",
+      due:
+        a.due_date ??
+        (a.due_at
+          ? formatInTimeZone(a.due_at, "America/Vancouver", "yyyy-MM-dd")
+          : null),
+      done: ["submitted", "returned", "excused", "completed"].includes(
+        a.submission_state,
+      ),
+    })),
+    career,
+    contacts,
+    goals: (workspace.goals ?? []).map((g) => ({
+      id: g.id,
+      title: g.title,
+      status: g.status,
+    })),
+  });
   return {
     ...facts,
+    ideas,
     planning_decisions: decisionRows.error
       ? undefined
       : decisionRows.data?.slice(0, 20),

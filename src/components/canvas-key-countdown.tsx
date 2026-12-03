@@ -19,16 +19,25 @@ const LIFE_OS_CANVAS = "/settings?section=integrations&canvas=manage";
 export function CanvasKeyCountdown() {
   const [state, setState] = useState<Status | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     let live = true;
-    void fetch("/api/canvas/connection", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => live && setState(d))
-      .catch(() => live && setState(null))
-      .finally(() => live && setLoaded(true));
+    const load = () =>
+      void fetch("/api/canvas/connection", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!live) return;
+          setState(d);
+          setNow(Date.now());
+        })
+        .catch(() => live && setState(null))
+        .finally(() => live && setLoaded(true));
+    load();
+    // A new key saved anywhere on the page shows here straight away.
+    window.addEventListener("lifeos:canvas-key", load);
     return () => {
       live = false;
+      window.removeEventListener("lifeos:canvas-key", load);
     };
   }, []);
   const expires = state?.connection?.expires_at ?? null;

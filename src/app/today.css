@@ -2771,3 +2771,30 @@ label.update-search svg {
   gap: 4px;
   font-size: 13px;
 }
+
+/* Quote of the day: one line of thought above the plan, quiet enough to
+   read past. */
+.td-quote {
+  margin: 14px 0 6px;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--accent, currentColor);
+  max-width: 62ch;
+}
+.td-quote blockquote {
+  margin: 0;
+  font-family: var(--font-display, Georgia), Georgia, "Times New Roman", serif;
+  font-size: clamp(16px, 1.6vw, 18px);
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.td-quote figcaption {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.td-quote figcaption b {
+  font-weight: 600;
+  color: var(--text);
+}

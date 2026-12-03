@@ -139,17 +139,51 @@ export function topicTiming(
     }
   }
   const nextExam = next?.when ?? null;
-  if (!tested)
+  // Only what an upcoming, dated assessment will test.
+  if (!next)
+    return { show: false, reason: "No upcoming exam with a date", nextExam };
+  // A final covers the course, tested units included.
+  if (next.final)
+    return { show: true, reason: `Final prep: ${next.title}`, nextExam };
+  if (tested)
     return {
-      show: true,
-      reason: next ? `Before ${next.title}` : "No exam date set",
+      show: false,
+      reason: `Already tested in ${tested.title}`,
       nextExam,
     };
-  if (next?.final)
-    return { show: true, reason: `Final prep: ${next.title}`, nextExam };
+  // Named for the next exam ("Exam 3", "Midterm 2" practice), or taught
+  // since the last written exam: that's what the next exam covers.
+  if (n && next.number === n)
+    return { show: true, reason: `On ${next.title}`, nextExam };
+  const unit = text.match(UNIT);
+  if (unit) {
+    const word = unit[1].toLowerCase().startsWith("ch")
+      ? "chapter"
+      : unit[1].toLowerCase();
+    const pattern = new RegExp(`\\b${word}\\s*${unit[2]}\\b`, "i");
+    const taught = assessments
+      .filter(
+        (a) =>
+          a.course_id === topic.course_id &&
+          pattern.test(a.title) &&
+          !EXAM.test(a.title),
+      )
+      .map(dueOf)
+      .filter((d): d is number => d !== null)
+      .sort((a, b) => a - b)[0];
+    const lastWritten = mine
+      .filter((e) => e.written && e.when !== null)
+      .sort((a, b) => b.when! - a.when!)[0];
+    if (
+      taught !== undefined &&
+      (!lastWritten || taught > lastWritten.when!) &&
+      taught <= next.when!
+    )
+      return { show: true, reason: `On ${next.title}`, nextExam };
+  }
   return {
     show: false,
-    reason: `Already tested in ${tested.title}`,
+    reason: `Not shown to be on ${next.title}`,
     nextExam,
   };
 }
