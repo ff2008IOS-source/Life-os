@@ -17,6 +17,7 @@ import {
 import { AssessmentPreparation } from "./assessment-preparation";
 import { Button } from "./ui/button";
 import { Modal } from "./dialog";
+import { calendarRequest } from "./use-calendar";
 export function AssessmentTable({
   rows: sourceRows,
   initialAssessment,
@@ -172,7 +173,7 @@ export function AssessmentTable({
                 <td data-label="Due">{date(a)}</td>
                 <td data-label="Submission">
                   <span
-                    className={`status-pill ${["submitted", "returned"].includes(String(a.submission_state)) ? "status-positive" : ""}`}
+                    className={`status-pill ${["submitted", "returned", "completed"].includes(String(a.submission_state)) ? "status-positive" : ""}`}
                   >
                     {assessmentStatus(a) ?? submissionLabel(a.submission_state)}
                   </span>
@@ -280,6 +281,15 @@ export function AssessmentTable({
                 </details>
               </section>
             )}
+            {!["submitted", "returned", "excused"].includes(
+              String(detail.submission_state),
+            ) && (
+              <OwnerDone
+                id={String(detail.id)}
+                done={detail.submission_state === "completed"}
+                onSaved={onSaved}
+              />
+            )}
             <AssessmentPreparation assessment={detail} onSaved={onSaved} />
             <details className="briefing-detail tech-detail">
               <summary>Source & verification</summary>
@@ -310,5 +320,55 @@ export function AssessmentTable({
         </Modal>
       )}
     </>
+  );
+}
+
+/** For coursework Canvas has nothing to submit for (research participation,
+ *  in-class work): you say it's done. */
+function OwnerDone({
+  id,
+  done,
+  onSaved,
+}: {
+  id: string;
+  done: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <div className="owner-done">
+      <Button
+        variant={done ? "outline" : "default"}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          try {
+            await calendarRequest("/api/v1/academics/complete", {
+              method: "POST",
+              body: JSON.stringify({ assessment_id: id, done: !done }),
+            });
+            await onSaved();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Couldn’t save that.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Saving…" : done ? "Mark as not done" : "Mark done"}
+      </Button>
+      <p className="small muted">
+        {done
+          ? "You marked this done. Canvas had nothing to submit."
+          : "For work with nothing to hand in on Canvas, like research participation credits."}
+      </p>
+      {error && (
+        <p role="alert" className="error-message">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

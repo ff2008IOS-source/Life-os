@@ -192,7 +192,9 @@ export function buildBriefing(input: BriefingInput) {
   const academicFor = (t: Task) =>
     input.assessments.filter((a) => !a.dropped && a.task_id === t.id);
   const submitted = (a: Assessment) =>
-    ["submitted", "returned", "excused"].includes(a.submission_state);
+    ["submitted", "returned", "excused", "completed"].includes(
+      a.submission_state,
+    );
   // A linked assessment's known submitted state outranks a stale unfinished import.
   const actionable = active.filter(
     (t) => !academicFor(t).length || !academicFor(t).every(submitted),

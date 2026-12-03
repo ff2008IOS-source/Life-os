@@ -22,10 +22,13 @@ import {
   Shuffle,
   Square,
   Target,
+  X,
 } from "lucide-react";
 import { buildAgenda, type Agenda, type WorkItem } from "@/lib/today-agenda";
 import { realWorkspace } from "@/lib/real-workspace";
 import { announceChange } from "@/lib/workspace-change";
+import type { Idea } from "@/lib/life-ideas";
+import { quoteFor } from "@/lib/daily-quote";
 import type { Goal, Task } from "@/lib/schemas";
 import { useWorkspace } from "./workspace-provider";
 import { useFocusSession } from "./focus-session-provider";
@@ -178,11 +181,14 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
     setBusy("start:" + item.key);
     try {
       let taskId = item.task_id;
-      if (!taskId && item.kind === "topic") {
+      if (!taskId && (item.kind === "topic" || item.kind === "idea")) {
         const r = (await request("/api/v1/tasks", {
           method: "POST",
           body: JSON.stringify({
-            title: `${item.label} — ${item.title}`.slice(0, 200),
+            title: (item.kind === "idea"
+              ? item.title
+              : `${item.label} — ${item.title}`
+            ).slice(0, 200),
             status: "planned",
             estimated_minutes: minutes,
           }),
@@ -225,6 +231,31 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       )) as { data: Task };
       notify("Done", async () => {
         await mutate("tasks", task.id, taskValues(task), r.data.version);
+      });
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Couldn’t save that.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /** Coursework with nothing to hand in on Canvas (research participation,
+   *  readings): you say it's done, and it stays done until you undo it. */
+  async function markAssessmentDone(id: string) {
+    setBusy("done:" + id);
+    const set = (done: boolean) =>
+      request("/api/v1/academics/complete", {
+        method: "POST",
+        body: JSON.stringify({ assessment_id: id, done }),
+      });
+    try {
+      await set(true);
+      await briefing.reload();
+      announceChange(["academics"]);
+      notify("Marked done", async () => {
+        await set(false);
+        await briefing.reload();
+        announceChange(["academics"]);
       });
     } catch (e) {
       notify(e instanceof Error ? e.message : "Couldn’t save that.");
@@ -446,7 +477,27 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       minutes: 30,
     }),
   );
-  const everything = [...agenda.pool, ...topicItems];
+  // Then the rest of life: preparing for what's coming, career, skills,
+  // people and goals — so "Other" doesn't run dry.
+  const ideaItems = ((b as { ideas?: Idea[] }).ideas ?? []).map(
+    (x): Agenda["next"][number] => ({
+      item: {
+        key: x.key,
+        kind: "idea",
+        id: x.key,
+        task_id: null,
+        title: x.title,
+        label: x.label,
+        due: null,
+        dueText: x.why,
+        minutes: x.minutes,
+        goals: [],
+        priority: 2,
+      },
+      minutes: x.minutes,
+    }),
+  );
+  const everything = [...agenda.pool, ...topicItems, ...ideaItems];
   const open = everything.filter((n) => !skipped.includes(n.item.key));
   // Once every suggestion is skipped, start over rather than show nothing.
   const choice = (open.length ? open : everything)[0] ?? null;
@@ -486,6 +537,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
     )
     .slice(0, 3);
   const today = agenda.today;
+  const quote = quoteFor(today);
 
   return (
     <div className="td">
@@ -527,6 +579,12 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               </span>
             ))}
         </div>
+        <figure className="td-quote" aria-label="Quote of the day">
+          <blockquote>“{quote.text}”</blockquote>
+          <figcaption>
+            <b>{quote.by}</b> · {quote.role}
+          </figcaption>
+        </figure>
         <div className="td-greet-row">
           <div>
             <p className="td-greeting">{greeting.replace(/\.$/, "")}</p>
@@ -675,6 +733,14 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                       </>
                     )}
                   </button>
+                  <button
+                    className="td-btn td-btn-outline"
+                    onClick={() => void focus?.discard()}
+                    disabled={focus?.busy}
+                    aria-label="Discard this session without logging time"
+                  >
+                    <X size={15} aria-hidden /> Discard
+                  </button>
                 </div>
               </>
             ) : choice ? (
@@ -726,6 +792,21 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                         )
                       }
                       aria-label={`Mark ${choiceTask.title} done`}
+                    >
+                      <Check size={15} aria-hidden /> Done
+                    </button>
+                  )}
+                  {!choiceTask && choice.item.kind === "assessment" && (
+                    <button
+                      className="td-btn td-btn-outline"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void leaving.run(choice.item.key, () =>
+                          markAssessmentDone(choice.item.id),
+                        )
+                      }
+                      aria-label={`Mark ${choice.item.title} done`}
+                      title="For coursework with nothing to submit on Canvas"
                     >
                       <Check size={15} aria-hidden /> Done
                     </button>

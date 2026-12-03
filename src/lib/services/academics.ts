@@ -1,5 +1,6 @@
 import { reconcileAssessments } from "../assessment-identity";
 import "server-only";
+import { withOwnerCompletion } from "@/lib/academic-grades";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dbError } from "@/lib/http";
 import type { AcademicData } from "@/components/academic-editor";
@@ -49,7 +50,11 @@ export async function readAcademicRows(
       .order("id")
       .range(page * 500, page * 500 + 499);
     dbError(error);
-    rows.push(...(data ?? []));
+    rows.push(
+      ...(table === "assessments"
+        ? withOwnerCompletion(data ?? [])
+        : (data ?? [])),
+    );
     if (!data || data.length < 500) return rows;
   }
   throw Error(

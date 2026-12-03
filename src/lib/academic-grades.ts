@@ -48,6 +48,7 @@ export function gradeState(a: {
     | "submitted, not graded yet"
     | "not submitted"
     | "excused"
+    | "done (nothing to submit)"
     | "not confirmed";
   mark: number | null;
 } {
@@ -59,6 +60,8 @@ export function gradeState(a: {
       return { status: "submitted, not graded yet", mark: null };
     case "excused":
       return { status: "excused", mark: null };
+    case "completed":
+      return { status: "done (nothing to submit)", mark: null };
     case "not_submitted":
       return { status: "not submitted", mark: null };
     default:
@@ -67,6 +70,24 @@ export function gradeState(a: {
         ? { status: "not confirmed", mark: null }
         : { status: "graded", mark: earned };
   }
+}
+/**
+ * Coursework the owner marked done counts as done ("completed") where
+ * Canvas has no submission of its own; a real submission state wins.
+ */
+export function withOwnerCompletion<
+  T extends { submission_state?: unknown; owner_completed_at?: unknown },
+>(rows: T[]): T[] {
+  return rows.map((a) =>
+    a.owner_completed_at &&
+    !["submitted", "returned", "excused"].includes(String(a.submission_state))
+      ? {
+          ...a,
+          submission_state: "completed",
+          stored_state: a.submission_state,
+        }
+      : a,
+  );
 }
 export function withoutPlaceholders<
   T extends { earned_score: number | null; submission_state?: string },

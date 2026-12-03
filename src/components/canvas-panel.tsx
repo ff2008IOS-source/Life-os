@@ -143,6 +143,7 @@ export function CanvasPanel({ embedded = false }: { embedded?: boolean } = {}) {
               }),
             });
             setToken("");
+            window.dispatchEvent(new Event("lifeos:canvas-key"));
             setMessage(
               "Canvas connected. Select Sync now to bring in your courses.",
             );

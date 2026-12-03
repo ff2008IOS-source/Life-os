@@ -292,6 +292,9 @@ export function AcademicEditor({
       <form onSubmit={save} className="academic-form">
         {definitions[kind].map((field) => {
           const initial =
+            (field.key === "submission_state"
+              ? (record?.stored_state ?? record?.submission_state)
+              : undefined) ??
             (record ?? seed)?.[field.key] ??
             (field.key === "course_id" ? courseId : undefined);
           const options = field.table

@@ -13,6 +13,7 @@ type Assessment = {
 export function assessmentResult(a: Assessment) {
   // Submitted but not graded: any number Canvas shows is a placeholder.
   if (a.submission_state === "submitted") return "Awaiting grade";
+  if (a.submission_state === "completed") return "Done";
   return typeof a.earned_score === "number" &&
     typeof a.maximum_score === "number" &&
     a.maximum_score > 0
@@ -32,6 +33,7 @@ export function submissionLabel(value: unknown) {
         submitted: "Submitted",
         returned: "Returned",
         excused: "Excused",
+        completed: "Done",
       } as Record<string, string>
     )[String(value)] ?? "Not confirmed"
   );
