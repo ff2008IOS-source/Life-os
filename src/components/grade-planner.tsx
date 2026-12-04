@@ -1,4 +1,5 @@
 "use client";
+import { AssignmentLink } from "./canvas-link";
 import { useState } from "react";
 import type { AcademicRow } from "./academic-editor";
 import {
@@ -100,7 +101,11 @@ export function GradePlanner({
               .filter((a) => !a.dropped)
               .map((a) => (
                 <tr key={a.id}>
-                  <td>{String(a.title)}</td>
+                  <td>
+                    <AssignmentLink assessment={a}>
+                      {String(a.title)}
+                    </AssignmentLink>
+                  </td>
                   <td>
                     <ResultMeter a={a} />
                   </td>

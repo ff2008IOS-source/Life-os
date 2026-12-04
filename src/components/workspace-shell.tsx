@@ -1,4 +1,6 @@
 "use client";
+import { CanvasLink } from "./canvas-link";
+import { openInCanvas } from "@/lib/canvas-link";
 import { usePreference } from "./use-preference";
 import { availableProject } from "@/lib/visible-areas";
 import { OfflineNotice } from "./offline-notice";
@@ -434,7 +436,8 @@ export function WorkspaceShell({
               e.preventDefault();
               setSearch(false);
               setQuery("");
-              router.push(results[0].href);
+              if (results[0].canvas) openInCanvas(results[0].canvas);
+              else router.push(results[0].href);
               return;
             }
             if (e.key === "ArrowDown") {
@@ -461,23 +464,42 @@ export function WorkspaceShell({
             e.preventDefault();
           }}
         >
-          {results.map((r) => (
-            <Link
-              className="search-result"
-              href={r.href}
-              key={r.kind + r.href + r.title}
-              onClick={() => {
-                setSearch(false);
-                setQuery("");
-              }}
-            >
-              <span className="search-result-text">
-                {r.title}
-                {r.subtitle && <span className="muted"> · {r.subtitle}</span>}
+          {results.map((r) => {
+            const body = (
+              <>
+                <span className="search-result-text">
+                  {r.title}
+                  {r.subtitle && <span className="muted"> · {r.subtitle}</span>}
+                </span>
+                <small>{r.kind}</small>
+              </>
+            );
+            const close = () => {
+              setSearch(false);
+              setQuery("");
+            };
+            // Assignments from Canvas open in the Canvas app.
+            return r.canvas ? (
+              <span
+                key={r.kind + r.href + r.title}
+                onClickCapture={close}
+                className="search-result-wrap"
+              >
+                <CanvasLink href={r.canvas} className="search-result">
+                  {body}
+                </CanvasLink>
               </span>
-              <small>{r.kind}</small>
-            </Link>
-          ))}
+            ) : (
+              <Link
+                className="search-result"
+                href={r.href}
+                key={r.kind + r.href + r.title}
+                onClick={close}
+              >
+                {body}
+              </Link>
+            );
+          })}
           {query.trim() && !results.length && (
             <p className="muted small" role="status">
               No results for “{query.trim()}”.

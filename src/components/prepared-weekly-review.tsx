@@ -1,4 +1,5 @@
 "use client";
+import { AssignmentLink } from "./canvas-link";
 import { assessmentTiming } from "@/lib/temporal-context";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
@@ -142,11 +143,18 @@ export function PreparedWeeklyReview({
                             : "Unknown")}
                       </td>
                       <td>
-                        <Link
-                          href={`/areas/academics?course=${a.course_id}&assessment=${a.id}#assessment-${a.id}`}
+                        <AssignmentLink
+                          assessment={a}
+                          fallback={
+                            <Link
+                              href={`/areas/academics?course=${a.course_id}&assessment=${a.id}#assessment-${a.id}`}
+                            >
+                              {a.course} · {a.title}
+                            </Link>
+                          }
                         >
                           {a.course} · {a.title}
-                        </Link>
+                        </AssignmentLink>
                       </td>
                       <td>
                         {a.weight === null ||
@@ -195,7 +203,10 @@ export function PreparedWeeklyReview({
                 .slice(0, 12)
                 .map((a) => (
                   <li key={a.id}>
-                    {a.course} · {a.title}:{" "}
+                    <AssignmentLink assessment={a}>
+                      {a.course} · {a.title}
+                    </AssignmentLink>
+                    :{" "}
                     {a.score_unit === "percent"
                       ? `${a.earned_score}%`
                       : `${a.earned_score} / ${a.maximum_score ?? "unknown maximum"}`}{" "}

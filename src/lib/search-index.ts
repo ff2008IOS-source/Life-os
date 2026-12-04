@@ -3,12 +3,15 @@
  * the place that shows it (the course and assessment, the goal card, the
  * settings section), so a result is always one tap from what you meant.
  */
+import { canvasAssignmentUrl } from "./canvas-link";
 export type SearchEntry = {
   kind: string;
   title: string;
   subtitle?: string;
   href: string;
   keywords?: string;
+  /** A Canvas assignment: opens in the Canvas app instead of `href`. */
+  canvas?: string;
 };
 
 type Row = Record<string, unknown>;
@@ -164,6 +167,7 @@ export function buildSearchIndex(src: SearchSources): SearchEntry[] {
       subtitle: courseCode.get(str(a.course_id)),
       href: `/areas/academics?course=${str(a.course_id)}&assessment=${str(a.id)}`,
       keywords: "assignment",
+      canvas: canvasAssignmentUrl(a.canvas_url) ?? undefined,
     });
   }
   for (const t of src.academic?.study_topics ?? [])

@@ -1324,9 +1324,6 @@ a.assessment-title {
   display: inline-block;
   text-decoration: none;
 }
-a.assessment-title:hover {
-  text-decoration: underline;
-}
 .assessment-details-btn {
   margin-left: 8px;
   padding: 2px 8px;
@@ -1340,4 +1337,20 @@ a.assessment-title:hover {
 .assessment-details-btn:hover {
   color: var(--text);
   border-color: var(--text);
+}
+
+/* Canvas assignment links look like the text they replace: no underline. */
+a.canvas-link,
+a.canvas-link:hover,
+a.canvas-link:focus-visible {
+  color: inherit;
+  text-decoration: none;
+}
+a.canvas-link {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.search-result-wrap {
+  display: contents;
 }
