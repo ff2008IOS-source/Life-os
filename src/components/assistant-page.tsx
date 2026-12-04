@@ -295,6 +295,7 @@ export function AssistantPage({
         <Modal
           open={historyOpen}
           onOpenChange={setHistoryOpen}
+          guard={false}
           title="Conversation history"
           description="Reopen or delete your saved conversations."
         >

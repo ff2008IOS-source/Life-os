@@ -228,6 +228,7 @@ export function AssessmentTable({
       {detail && (
         <Modal
           open
+          guard={false}
           title={String(detail.title)}
           onOpenChange={(open) => {
             if (!open) setSelected(null);

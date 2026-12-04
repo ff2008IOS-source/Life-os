@@ -148,3 +148,20 @@ export async function POST(request: Request) {
     return failure(e);
   }
 }
+/** Undo a snooze or dismissal: the item comes back on the next refresh. */
+export async function DELETE(request: Request) {
+  try {
+    checkMutation(request);
+    const { db, user } = await authorized();
+    const id = z.uuid().parse(new URL(request.url).searchParams.get("action"));
+    const r = await db
+      .from("briefing_actions")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("id", id);
+    dbError(r.error);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return failure(e);
+  }
+}

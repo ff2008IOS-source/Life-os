@@ -140,15 +140,32 @@ export function ReviewsPage() {
         review.version,
       );
       // Next week's priorities become tasks for that week.
-      await calendarRequest("/api/v1/career/records", {
-        method: "POST",
-        body: JSON.stringify({ action: "sync_tasks" }),
-      }).catch(() => {});
-      notify(
-        complete
-          ? "Weekly conversation review completed"
-          : "Reviewed summary saved",
+      const syncTasks = () =>
+        calendarRequest("/api/v1/career/records", {
+          method: "POST",
+          body: JSON.stringify({ action: "sync_tasks" }),
+        });
+      const synced = await syncTasks().then(
+        () => true,
+        () => false,
       );
+      const saved = complete
+        ? "Weekly conversation review completed"
+        : "Reviewed summary saved";
+      // The review is saved either way; say so if the priorities didn't
+      // become tasks, instead of leaving them silently missing.
+      if (synced) notify(saved);
+      else
+        notify(
+          `${saved}, but next week’s priorities didn’t become tasks.`,
+          undefined,
+          {
+            label: "Try again",
+            action: async () => {
+              await syncTasks();
+            },
+          },
+        );
       setChecked(false);
     } catch (e) {
       setError(

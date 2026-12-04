@@ -1191,6 +1191,7 @@ export function PlannerCalendar({
       )}
       {details && (
         <Modal
+          guard={false}
           title={styleOf(details).label}
           open
           onOpenChange={(open) => {
@@ -1270,6 +1271,7 @@ export function PlannerCalendar({
       )}
       {dayDetail && (
         <Modal
+          guard={false}
           title={format(new Date(dayDetail + "T12:00Z"), "EEEE, MMMM d")}
           open
           onOpenChange={(open) => {
