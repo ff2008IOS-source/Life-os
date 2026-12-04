@@ -31,6 +31,9 @@ const shapes: Record<(typeof PREFERENCE_KEYS)[number], z.ZodType> = {
       started_at: z.iso.datetime({ offset: true }),
       paused_at: z.iso.datetime({ offset: true }).nullable(),
       paused_ms: z.number().int().min(0).max(86_400_000),
+      // Started from a task ("Start" on Today): the time is logged to it.
+      task_id: z.uuid().optional(),
+      task_title: z.string().max(500).optional(),
     })
     .strict()
     .nullable(),

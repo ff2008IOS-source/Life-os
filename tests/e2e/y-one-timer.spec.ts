@@ -25,7 +25,7 @@ test("one timer: task time logs to the task, goals get a next step, Today stays 
     return (await r.json()).data;
   };
   const task = await create("tasks", {
-    title: `[TEST] Excel pivot tables practice ${Date.now()}`,
+    title: `[TEST] Renew passport photos ${Date.now()}`,
     status: "planned",
   });
 
@@ -71,6 +71,8 @@ test("one timer: task time logs to the task, goals get a next step, Today stays 
     "all moving",
   );
   const step = page.getByLabel(`Next step for ${goal.title}`);
+  // The list re-renders once fresh data arrives; wait for it to settle.
+  await expect(step).toHaveCount(1);
   const stepTitle = `[TEST] Finish the VLOOKUP module ${Date.now()}`;
   await step.fill(stepTitle);
   await step.press("Enter");

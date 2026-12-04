@@ -99,60 +99,33 @@ test("personal dashboard persists layout and focus sessions, protects stale save
   const next = page.getByRole("region", { name: "Do this next", exact: true });
   await expect(next).toContainText(task.title);
   await next.getByRole("button", { name: "Start 30 min", exact: true }).click();
-  await expect(
-    page.locator("[data-current-focus]").filter({ visible: true }),
-  ).toBeFocused();
+  // "Start" runs the one top-bar timer for the task; there is no second focus panel.
+  const timer = page.getByRole("group", { name: "Study timer" });
+  await expect(timer).toContainText(task.title);
   await expect(
     page.getByRole("region", { name: "Current focus session" }),
   ).toHaveCount(0);
-  await page
-    .getByRole("complementary", { name: "Main navigation", exact: true })
-    .getByRole("link", { name: "Week", exact: true })
-    .click();
-  const dock = page.getByRole("region", { name: "Current focus session" });
-  await expect(dock).toContainText(task.title);
-  await dock.getByRole("button", { name: "Pause focus", exact: true }).click();
-  await expect(dock).toContainText("Paused");
-  const measuredNavigation = await page.reload();
-  await expect(dock).toContainText("Paused");
-  await page.goBack();
+  await timer.getByRole("button", { name: "Pause study timer" }).click();
   await expect(
-    page.getByRole("region", { name: "Do this next", exact: true }),
-  ).toContainText("Paused");
-  await page
-    .getByRole("complementary", { name: "Main navigation", exact: true })
-    .getByRole("link", { name: "Week", exact: true })
-    .click();
-  await expect(dock).toContainText("Paused");
-  await dock.getByRole("button", { name: "Resume focus", exact: true }).click();
-  await dock.getByRole("button", { name: "Finish focus", exact: true }).click();
-  await dialog.getByLabel("Actual minutes worked", { exact: true }).fill("5");
+    timer.getByRole("button", { name: "Resume study timer" }),
+  ).toBeVisible();
+  // The running timer is saved to the account, so it survives a reload.
+  const measuredNavigation = await page.reload();
+  await expect(timer).toContainText(task.title);
+  await timer.getByRole("button", { name: "Resume study timer" }).click();
+  await timer.getByRole("button", { name: "Stop and log study time" }).click();
+  await expect(
+    dialog.getByRole("radio", { name: "Not a course · task only" }),
+  ).toBeChecked();
+  await dialog.getByLabel("Minutes").fill("5");
+  await expect(
+    dialog.getByLabel(`Mark “${task.title}” done`),
+  ).not.toBeChecked();
   await dialog
-    .getByLabel("These are the minutes I actually worked", { exact: true })
-    .check();
-  await page.route("**/api/v1/workspace", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({
-          status: 503,
-          json: { error: { message: "Synthetic refresh failure" } },
-        })
-      : route.continue(),
-  );
-  await dialog
-    .getByRole("button", { name: "Save focus session", exact: true })
+    .getByRole("button", { name: "Log to task", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByText("Focus session saved · details refresh pending", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page.unroute("**/api/v1/workspace");
-  await page
-    .getByRole("button", { name: "Refresh saved work", exact: true })
-    .click();
-
-  await expect(dock).toHaveCount(0);
+  await expect(timer).toHaveCount(0);
   const updated = (
     await (await page.request.get(`/api/v1/tasks/${task.id}`)).json()
   ).data;
