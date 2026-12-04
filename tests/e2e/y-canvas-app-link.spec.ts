@@ -33,7 +33,7 @@ test("clicking a Canvas assignment opens the Canvas app, with the website as fal
   const course = await (
     await post("/api/v1/courses", {
       term_id: term.data.id,
-      code: "TEST 330",
+      code: "TEST 917",
       title: "[TEST] Canvas link course",
     })
   ).json();
@@ -91,6 +91,12 @@ test("clicking a Canvas assignment opens the Canvas app, with the website as fal
 
   // Today: the due list sends the same assignment to Canvas.
   await page.goto("/");
-  const due7 = page.getByRole("link", { name: title });
+  const due7 = page.locator(".td-due").getByRole("link", { name: title });
   await expect(due7).toHaveAttribute("href", web);
+  // When its "days until" countdown shows (no nearer exam), it goes to Canvas too.
+  const countdown = page
+    .locator(".headline-numbers")
+    .getByRole("link", { name: title });
+  if (await countdown.count())
+    await expect(countdown).toHaveAttribute("href", web);
 });
