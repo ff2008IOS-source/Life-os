@@ -44,6 +44,12 @@ export function Modal({
     if (t.closest("[data-no-guard]")) return;
     touched.current = true;
   };
+  // Saving or running an action inside the dialog deals with what was typed,
+  // so closing afterwards doesn't ask. Only typing that was left alone does.
+  const handled = (e: React.SyntheticEvent) => {
+    const b = (e.target as HTMLElement).closest("button");
+    if (b && !b.closest(".dialog-close")) touched.current = false;
+  };
   return (
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
@@ -52,6 +58,8 @@ export function Modal({
           className={`dialog-content ${drawer ? "drawer" : ""}`}
           onInputCapture={mark}
           onChangeCapture={mark}
+          onClickCapture={handled}
+          onSubmitCapture={() => (touched.current = false)}
         >
           <Dialog.Title className="dialog-title">{title}</Dialog.Title>
           <Dialog.Description className="dialog-description">
