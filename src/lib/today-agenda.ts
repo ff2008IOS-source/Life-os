@@ -42,6 +42,8 @@ export type AgendaAssessment = {
   earned_score?: number | null;
   maximum_score?: number | null;
   version?: number;
+  /** The Canvas page, for assessments synced from Canvas. */
+  canvas_url?: string;
 };
 export type AgendaInput = {
   now: Date;
@@ -124,6 +126,8 @@ export type DueEntry = {
   status: "done" | "planned" | "unplanned";
   plannedAt: number | null;
   href: string;
+  /** Opens in the Canvas app when set. */
+  canvas?: string;
 };
 export type GoalNudge =
   | { kind: "overdue"; goal: Goal; daysLate: number }
@@ -599,6 +603,7 @@ export function buildAgenda(input: AgendaInput) {
             : ("unplanned" as const),
         plannedAt: when,
         href: `/areas/academics?course=${a.course_id}&assessment=${a.id}`,
+        canvas: a.canvas_url,
       };
     })
     .sort((a, b) => a.due - b.due);

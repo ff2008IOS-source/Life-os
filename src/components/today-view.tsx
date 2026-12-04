@@ -11,6 +11,7 @@ import { areaOf, weekSkyline } from "@/lib/areas";
 import { minutesLabel } from "@/lib/calendar-style";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { CanvasLink } from "./canvas-link";
 import { formatInTimeZone } from "date-fns-tz";
 import {
   AlertTriangle,
@@ -451,6 +452,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       .map((a) => ({
         title: a.title,
         label: a.course,
+        canvas: (a as { canvas_url?: string }).canvas_url,
         due: a.due_at
           ? Date.parse(a.due_at)
           : Date.parse(a.due_date + "T20:00:00Z"),
@@ -475,6 +477,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       .map((a) => ({
         title: a.title,
         label: a.course,
+        canvas: (a as { canvas_url?: string }).canvas_url,
         due: a.due_at
           ? Date.parse(a.due_at)
           : Date.parse(a.due_date + "T20:00:00Z"),
@@ -670,19 +673,32 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               </span>
             </div>
           )}
-          {nextExam && (
-            <Link href="/areas/academics" className="area-school">
-              <b>
-                {Math.max(
-                  0,
-                  Math.ceil((nextExam.due - now.getTime()) / 86400000),
-                )}
-              </b>
-              <span>
-                days until {nextExam.label} {nextExam.title}
-              </span>
-            </Link>
-          )}
+          {nextExam &&
+            (() => {
+              const body = (
+                <>
+                  <b>
+                    {Math.max(
+                      0,
+                      Math.ceil((nextExam.due - now.getTime()) / 86400000),
+                    )}
+                  </b>
+                  <span>
+                    days until {nextExam.label} {nextExam.title}
+                  </span>
+                </>
+              );
+              // An exam synced from Canvas opens in the Canvas app.
+              return nextExam.canvas ? (
+                <CanvasLink href={nextExam.canvas} className="area-school">
+                  {body}
+                </CanvasLink>
+              ) : (
+                <Link href="/areas/academics" className="area-school">
+                  {body}
+                </Link>
+              );
+            })()}
           <Link href="/planner?section=calendar" className="area-study">
             <b>
               {freeToday >= 60
@@ -1267,32 +1283,44 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 <ul className="td-due">
                   {openDue.map((d) => (
                     <li key={d.key}>
-                      <Link
-                        href={d.href}
-                        className={d.status === "done" ? "td-done" : undefined}
-                      >
-                        <span
-                          className={`td-badge ${d.urgent ? "td-badge-hot" : ""}`}
-                        >
-                          <b>{dayBadge(d.due, now)}</b>
-                          <small>
-                            {fmt(d.due, "h:mma")
-                              .replace(":00", "")
-                              .toLowerCase()}
-                          </small>
-                        </span>
-                        <span className="td-due-text">
-                          <strong>{d.title}</strong>
-                          <span>
-                            {d.label} ·{" "}
-                            {d.status === "done"
-                              ? "handed in"
-                              : d.status === "planned"
-                                ? `planned ${fmt(d.plannedAt!)} today`
-                                : "not planned yet"}
-                          </span>
-                        </span>
-                      </Link>
+                      {(() => {
+                        const body = (
+                          <>
+                            <span
+                              className={`td-badge ${d.urgent ? "td-badge-hot" : ""}`}
+                            >
+                              <b>{dayBadge(d.due, now)}</b>
+                              <small>
+                                {fmt(d.due, "h:mma")
+                                  .replace(":00", "")
+                                  .toLowerCase()}
+                              </small>
+                            </span>
+                            <span className="td-due-text">
+                              <strong>{d.title}</strong>
+                              <span>
+                                {d.label} ·{" "}
+                                {d.status === "done"
+                                  ? "handed in"
+                                  : d.status === "planned"
+                                    ? `planned ${fmt(d.plannedAt!)} today`
+                                    : "not planned yet"}
+                              </span>
+                            </span>
+                          </>
+                        );
+                        const cls = d.status === "done" ? "td-done" : undefined;
+                        // Synced from Canvas: straight to the Canvas app.
+                        return d.canvas ? (
+                          <CanvasLink href={d.canvas} className={cls}>
+                            {body}
+                          </CanvasLink>
+                        ) : (
+                          <Link href={d.href} className={cls}>
+                            {body}
+                          </Link>
+                        );
+                      })()}
                     </li>
                   ))}
                 </ul>

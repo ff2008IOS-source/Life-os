@@ -1,4 +1,5 @@
 "use client";
+import { CanvasLink } from "./canvas-link";
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import {
@@ -177,14 +178,12 @@ export function CanvasDeadlines() {
                 </p>
               )}
               {canvasAssignmentLink(r.course_canvas_id, r.canvas_id) && (
-                <a
+                <CanvasLink
                   className="text-link small"
                   href={canvasAssignmentLink(r.course_canvas_id, r.canvas_id)!}
-                  target="_blank"
-                  rel="noreferrer"
                 >
                   Open assignment in Canvas
-                </a>
+                </CanvasLink>
               )}
             </div>
           </div>
