@@ -68,7 +68,12 @@ export function Login({
               }}
             />
           ) : configured ? (
-            <form onSubmit={submit}>
+            <form
+              // If scripts fail to load, the password never ends up in the
+              // address bar (a plain form would send it in the URL).
+              method="post"
+              onSubmit={submit}
+            >
               <label>
                 Email
                 <input

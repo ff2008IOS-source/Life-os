@@ -65,7 +65,18 @@ export function DailyCheckInPanel({
     setSaving(true);
     setError("");
     try {
-      const { version, ...values } = row;
+      // Send only the fields a check-in has, whatever else the row carries.
+      const { version } = row;
+      const values = {
+        day: row.day,
+        timezone: row.timezone,
+        accomplishments: row.accomplishments,
+        obstacles: row.obstacles,
+        unfinished_commitments: row.unfinished_commitments,
+        follow_up: row.follow_up,
+        task_id: row.task_id,
+        goal_id: row.goal_id,
+      };
       const r = await calendarRequest<{ data: DailyCheckIn }>(
         "/api/v1/briefing",
         {

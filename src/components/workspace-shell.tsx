@@ -412,6 +412,7 @@ export function WorkspaceShell({
       <Modal
         open={search}
         onOpenChange={setSearch}
+        guard={false}
         title="Search"
         description="Find anything and jump straight to it."
       >

@@ -17,6 +17,7 @@ export function RecoveryRequest() {
           email delivery settings.
         </p>
         <form
+          method="post"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -67,6 +68,7 @@ export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
         Use at least 12 characters. A successful change signs out all sessions.
       </p>
       <form
+        method="post"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);

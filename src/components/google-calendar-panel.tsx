@@ -147,6 +147,7 @@ export function GoogleCalendarPanel({
         {detail && (
           <Modal
             open
+            guard={false}
             title={detail.title || "Event"}
             onOpenChange={(open) => {
               if (!open) setDetail(null);

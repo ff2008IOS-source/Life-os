@@ -113,13 +113,18 @@ export function PlannerPage({
         ).toISOString()
       : null;
     try {
-      await mutate(
+      const r = (await mutate(
         "tasks",
         task.id,
         { ...taskValues(task), due_at, due_date: due_at ? null : day },
         task.version,
+      )) as { data: Task };
+      notify(
+        `Moved to ${format(new Date(day + "T12:00:00"), "EEE, MMM d")}`,
+        async () => {
+          await mutate("tasks", task.id, taskValues(task), r.data.version);
+        },
       );
-      notify(`Moved to ${format(new Date(day + "T12:00:00"), "EEE, MMM d")}`);
     } catch (e) {
       notify(e instanceof Error ? e.message : "Couldn’t move that task.");
     }

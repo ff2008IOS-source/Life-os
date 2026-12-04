@@ -142,8 +142,19 @@ export function BriefingPanel({
           until_at: actionIntent.current.until_at,
         }),
       });
+      const actionId = actionIntent.current.id;
       actionIntent.current = null;
       await c.reload();
+      if (input.kind !== "defer")
+        notify(
+          input.kind === "snooze" ? "Snoozed for a day" : "Dismissed",
+          async () => {
+            await calendarRequest(`/api/v1/briefing?action=${actionId}`, {
+              method: "DELETE",
+            });
+            await c.reload();
+          },
+        );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Action could not be saved.");
     } finally {
@@ -647,15 +658,24 @@ export function BriefingPanel({
             onClick={async () => {
               setBusy(true);
               try {
-                await mutate(
+                const before = complete;
+                const r = (await mutate(
                   "tasks",
-                  complete.id,
-                  { ...taskValues(complete), status: "completed" },
-                  complete.version,
-                );
+                  before.id,
+                  { ...taskValues(before), status: "completed" },
+                  before.version,
+                )) as { data: Task };
                 setComplete(null);
                 await c.reload();
-                notify("Task completed");
+                notify("Task completed", async () => {
+                  await mutate(
+                    "tasks",
+                    before.id,
+                    taskValues(before),
+                    r.data.version,
+                  );
+                  await c.reload();
+                });
               } catch (e) {
                 setError(e instanceof Error ? e.message : "Completion failed");
               } finally {
