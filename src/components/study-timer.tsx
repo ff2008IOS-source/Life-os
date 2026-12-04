@@ -6,7 +6,23 @@ import { calendarRequest } from "./use-calendar";
 import { Modal } from "./dialog";
 import { Button } from "./ui/button";
 import { matchStudy } from "@/lib/study-match";
+import {
+  activeExam,
+  courseExams,
+  duplicateOf,
+  examLabel,
+  rankTopics,
+  topicExam,
+  topicModule,
+  type ContextAssessment,
+  type CourseExam,
+} from "@/lib/study-context";
+
 import { clearTimerNotice, showTimerNotice } from "@/lib/timer-notice";
+
+/** "exam 2", "midterm 3", "mt 1" written in the notes. */
+const EXAM_IN_NOTES =
+  /\b(?:exam|midterm|mid-term|mid|mt|test)\s*#?\s*(\d{1,2})\b/i;
 
 type TimerState = {
   started_at: string;
@@ -18,8 +34,10 @@ type Topic = {
   id: string;
   course_id: string;
   title: string;
+  notes?: string | null;
   mastery?: string;
   suggestion_state?: string;
+  assessment_id?: string | null;
 };
 type Mastery = "unstudied" | "practicing" | "needs_review" | "mastered";
 const LEVELS: [Mastery, string][] = [
@@ -169,18 +187,37 @@ function LogStudy({
 }) {
   const [courses, setCourses] = useState<Course[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [assessments, setAssessments] = useState<ContextAssessment[]>([]);
+  const [lastStudied, setLastStudied] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
   const [minutes, setMinutes] = useState(measured);
   const [picked, setPicked] = useState<string | null>(null);
+  /** The exam you said you're studying for; undefined = let Life OS work it out. */
+  const [examPick, setExamPick] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [query, setQuery] = useState("");
+  /** Topics covered this session, in the order you added them. */
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [touched, setTouched] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   /** Topics you rated this session: topic id → how well you know it now. */
   const [rated, setRated] = useState<Record<string, Mastery>>({});
+  const now = useMemo(() => Date.parse(ended_at), [ended_at]);
   useEffect(() => {
     let live = true;
     void calendarRequest<{
       courses: Course[];
       study_topics: Topic[];
+      assessments: (ContextAssessment & { earned_score?: unknown })[];
+      study_sessions: {
+        topic_id: string | null;
+        topic_ids?: string[] | null;
+        start_at: string | null;
+        created_at?: string;
+      }[];
     }>("/api/v1/academics")
       .then((d) => {
         if (!live) return;
@@ -188,6 +225,20 @@ function LogStudy({
           d.courses.filter((c) => !String(c.code).startsWith("[TEST]")),
         );
         setTopics(d.study_topics);
+        setAssessments(
+          d.assessments.map((a) => ({
+            ...a,
+            graded: a.earned_score !== null && a.earned_score !== undefined,
+          })),
+        );
+        const last: Record<string, number> = {};
+        for (const s of d.study_sessions) {
+          const when = Date.parse(s.start_at ?? s.created_at ?? "");
+          if (!when) continue;
+          for (const id of [s.topic_id, ...(s.topic_ids ?? [])])
+            if (id && (last[id] ?? 0) < when) last[id] = when;
+        }
+        setLastStudied(last);
       })
       .catch(() => live && setError("Courses couldn't load. Try again."));
     return () => {
@@ -199,18 +250,139 @@ function LogStudy({
     [notes, courses, topics],
   );
   const course = picked ?? guess.course_id;
-  const topic = course && course === guess.course_id ? guess.topic_id : null;
-  const courseTopics = topics.filter(
-    (t) => t.course_id === course && t.suggestion_state !== "dismissed",
+  const exams = useMemo(
+    () => (course ? courseExams(course, assessments, now) : []),
+    [course, assessments, now],
   );
-  const courseName = (id: string | null) =>
-    courses.find((c) => c.id === id)?.code ?? "";
+  // "Exam 2 practice" in your notes beats the calendar; the calendar's next
+  // unwritten exam beats nothing. You can always pick another.
+  const saidExam = useMemo(() => {
+    const n = Number(notes.match(EXAM_IN_NOTES)?.[1] ?? NaN);
+    if (n) return exams.find((e) => e.number === n) ?? null;
+    if (/\bfinals?\b/i.test(notes)) return exams.find((e) => e.final) ?? null;
+    return null;
+  }, [notes, exams]);
+  const active = activeExam(exams, now);
+  const examKey =
+    examPick !== undefined ? examPick : (saidExam?.key ?? active?.key ?? null);
+  const exam = exams.find((e) => e.key === examKey) ?? null;
+  const examWhy =
+    examPick !== undefined
+      ? ""
+      : saidExam
+        ? "from your notes"
+        : active
+          ? "your next exam"
+          : "";
+  const ranked = useMemo(
+    () =>
+      course
+        ? rankTopics({
+            topics,
+            courseId: course,
+            exams,
+            examKey,
+            query,
+            lastStudied,
+            now,
+          })
+        : [],
+    [topics, course, exams, examKey, query, lastStudied, now],
+  );
+  // What your notes describe, as a suggestion you can remove.
+  const fromNotes = useMemo(() => {
+    if (!course || !notes.trim()) return [];
+    return rankTopics({
+      topics,
+      courseId: course,
+      exams,
+      examKey,
+      query: notes,
+      lastStudied,
+      now,
+    })
+      .filter((r) => r.group !== "other_exam" && r.match >= 0.5)
+      .slice(0, 2)
+      .map((r) => r.topic.id);
+  }, [topics, course, exams, examKey, notes, lastStudied, now]);
+  const selected = touched ? chosen : [...new Set([...chosen, ...fromNotes])];
+  const results = ranked
+    .filter((r) => !selected.includes(r.topic.id))
+    .filter((r) => query.trim() || showEarlier || r.group !== "other_exam")
+    .slice(0, query.trim() ? 8 : 6);
+  const hiddenEarlier = ranked.filter(
+    (r) => r.group === "other_exam" && !selected.includes(r.topic.id),
+  ).length;
+  const duplicate =
+    course && query.trim().length > 2
+      ? duplicateOf(query, topics, course)
+      : null;
+  const examName = (e: CourseExam | null) =>
+    e ? (e.final ? "Final" : e.number ? `Exam ${e.number}` : e.title) : null;
+  const topicById = new Map(topics.map((t) => [t.id, t]));
+  const metaOf = (t: Topic) => {
+    const e = topicExam(t, exams);
+    const unit = topicModule(t);
+    return [
+      examName(e) ?? "no exam set",
+      unit && !/\b(exam|mid|midterm|mt)\s*\d/i.test(unit) ? unit : null,
+      t.mastery === "needs_review"
+        ? "to review"
+        : t.mastery === "mastered"
+          ? "mastered"
+          : null,
+      t.suggestion_state === "suggested" ? "from your files" : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+  const add = (id: string) => {
+    setTouched(true);
+    setChosen([...new Set([...selected, id])]);
+    setQuery("");
+  };
+  const remove = (id: string) => {
+    setTouched(true);
+    setChosen(selected.filter((x) => x !== id));
+    setRated((r) => {
+      const next = { ...r };
+      delete next[id];
+      return next;
+    });
+  };
+  async function createTopic(title: string) {
+    if (!course) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await calendarRequest<{ data: Topic }>("/api/v1/study_topics", {
+        method: "POST",
+        body: JSON.stringify({
+          course_id: course,
+          title: title.trim().slice(0, 300),
+          mastery: "practicing",
+          notes: "",
+          suggestion_state: "active",
+          assessment_id: exam?.id ?? null,
+        }),
+      });
+      setTopics((t) => [...t, r.data]);
+      add(r.data.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't add the topic.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function courseName(id: string | null) {
+    return courses.find((c) => c.id === id)?.code ?? "";
+  }
   return (
     <Modal
       open
       onOpenChange={(o) => !o && onDone()}
-      title={`${minutes} minutes studied`}
-      description="Say what you covered; Life OS picks the course from your words."
+      title={`${minutes} minute${minutes === 1 ? "" : "s"} studied`}
+      description="Say what you covered; Life OS picks the course and the exam, and you can change either."
     >
       <form
         className="study-log"
@@ -220,14 +392,16 @@ function LogStudy({
           setBusy(true);
           setError("");
           try {
-            const ratedIds = Object.keys(rated).filter((id) =>
-              courseTopics.some((t) => t.id === id),
+            const ids = selected.filter(
+              (id) => topicById.get(id)?.course_id === course,
             );
             await calendarRequest("/api/v1/study_sessions", {
               method: "POST",
               body: JSON.stringify({
                 course_id: course,
-                topic_id: topic ?? ratedIds[0] ?? null,
+                topic_id: ids[0] ?? null,
+                topic_ids: ids,
+                assessment_id: exam?.id ?? null,
                 task_id: null,
                 start_at: started_at,
                 end_at: ended_at,
@@ -235,15 +409,21 @@ function LogStudy({
                 notes: notes.trim(),
               }),
             });
-            if (ratedIds.length)
+            // Rated topics get their new level; a topic suggested from your
+            // files that you actually studied becomes one of your topics.
+            const changes = ids
+              .map((id) => ({
+                topic_id: id,
+                ...(rated[id] ? { mastery: rated[id] } : {}),
+                ...(topicById.get(id)?.suggestion_state === "suggested"
+                  ? { activate: true }
+                  : {}),
+              }))
+              .filter((c) => "mastery" in c || "activate" in c);
+            if (changes.length)
               await calendarRequest("/api/v1/academics/topic-mastery", {
                 method: "POST",
-                body: JSON.stringify({
-                  topics: ratedIds.map((id) => ({
-                    topic_id: id,
-                    mastery: rated[id],
-                  })),
-                }),
+                body: JSON.stringify({ topics: changes }),
               });
             window.dispatchEvent(new Event("lifeos:changed"));
             onDone();
@@ -259,9 +439,9 @@ function LogStudy({
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.currentTarget.value)}
-            rows={4}
+            rows={3}
             maxLength={2000}
-            placeholder="e.g. ECON 115 practice midterm, money multiplier and reserve questions"
+            placeholder="e.g. ECON 115 Exam 3: aggregate demand and fiscal multiplier questions"
             autoFocus
           />
         </label>
@@ -284,41 +464,73 @@ function LogStudy({
                   name="study-course"
                   value={c.id}
                   checked={course === c.id}
-                  onChange={() => setPicked(c.id)}
+                  onChange={() => {
+                    setPicked(c.id);
+                    setExamPick(undefined);
+                    setChosen([]);
+                    setTouched(false);
+                    setRated({});
+                  }}
                 />
                 <span>{c.code}</span>
               </label>
             ))}
           </div>
         </fieldset>
-        {courseTopics.length > 0 && (
+        {course && exams.length > 0 && (
+          <fieldset className="study-log-courses">
+            <legend>
+              Studying for
+              {examWhy && <span className="small muted"> · {examWhy}</span>}
+            </legend>
+            <div>
+              {exams.map((e) => (
+                <label key={e.key} className="study-chip">
+                  <input
+                    type="radio"
+                    name="study-exam"
+                    checked={examKey === e.key}
+                    onChange={() => setExamPick(e.key)}
+                  />
+                  <span>{examLabel(e, now)}</span>
+                </label>
+              ))}
+              <label className="study-chip">
+                <input
+                  type="radio"
+                  name="study-exam"
+                  checked={examKey === null}
+                  onChange={() => setExamPick(null)}
+                />
+                <span>Not for an exam</span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+        {course && (
           <fieldset className="study-log-topics">
             <legend>
-              Topics you studied{" "}
+              Topics you covered{" "}
               <span className="small muted">
-                · rate the ones you covered; “Got it” takes it off your review
-                list
+                · rate each; “Got it” takes it off your review list
               </span>
             </legend>
-            <ul>
-              {courseTopics
-                .toSorted(
-                  (a, b) =>
-                    Number(b.id === topic) - Number(a.id === topic) ||
-                    Number(a.mastery === "mastered") -
-                      Number(b.mastery === "mastered"),
-                )
-                .map((t) => {
-                  const now = rated[t.id];
+            {selected.length > 0 && (
+              <ul>
+                {selected.map((id) => {
+                  const t = topicById.get(id);
+                  if (!t) return null;
+                  const level = rated[id];
                   return (
-                    <li key={t.id}>
+                    <li key={id}>
                       <span className="study-topic-title">
                         {t.title}
-                        {!now && t.mastery === "mastered" && (
-                          <span className="small muted"> · mastered</span>
-                        )}
-                        {!now && t.mastery === "needs_review" && (
-                          <span className="small muted"> · to review</span>
+                        <span className="small muted"> · {metaOf(t)}</span>
+                        {!touched && fromNotes.includes(id) && (
+                          <span className="small muted">
+                            {" "}
+                            · from your notes
+                          </span>
                         )}
                       </span>
                       <span
@@ -331,25 +543,113 @@ function LogStudy({
                             type="button"
                             key={value}
                             role="radio"
-                            aria-checked={now === value}
-                            className={now === value ? "on" : ""}
-                            onClick={() =>
+                            aria-checked={level === value}
+                            className={level === value ? "on" : ""}
+                            onClick={() => {
+                              setTouched(true);
+                              setChosen(selected);
                               setRated((r) => {
                                 const next = { ...r };
-                                if (next[t.id] === value) delete next[t.id];
-                                else next[t.id] = value;
+                                if (next[id] === value) delete next[id];
+                                else next[id] = value;
                                 return next;
-                              })
-                            }
+                              });
+                            }}
                           >
                             {text}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          className="study-topic-remove"
+                          aria-label={`Remove ${t.title}`}
+                          onClick={() => remove(id)}
+                        >
+                          ×
+                        </button>
                       </span>
                     </li>
                   );
                 })}
-            </ul>
+              </ul>
+            )}
+            <div className="study-topic-search">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (results[0]) add(results[0].topic.id);
+                  }
+                }}
+                placeholder={`Search ${courseName(course)} topics${exam ? ` (${examName(exam)} first)` : ""}`}
+                aria-label="Search topics"
+                maxLength={300}
+              />
+              <ul className="study-topic-results" aria-label="Matching topics">
+                {results.map((r) => (
+                  <li key={r.topic.id}>
+                    <button type="button" onClick={() => add(r.topic.id)}>
+                      <span>{r.topic.title}</span>
+                      <span
+                        className={`small ${r.group === "other_exam" ? "study-topic-old" : "muted"}`}
+                      >
+                        {metaOf(r.topic)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {query.trim().length > 2 &&
+                  (duplicate ? (
+                    !selected.includes(duplicate.id) &&
+                    !results.some((r) => r.topic.id === duplicate.id) && (
+                      <li>
+                        <button type="button" onClick={() => add(duplicate.id)}>
+                          <span>
+                            Already a topic: <b>{duplicate.title}</b>
+                          </span>
+                          <span className="small muted">
+                            {metaOf(duplicate)}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  ) : (
+                    <li>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void createTopic(query)}
+                      >
+                        <span>
+                          Add “{query.trim()}” as a new topic
+                          {exam ? ` for ${examName(exam)}` : ""}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                {!query.trim() && !results.length && (
+                  <li className="small muted">
+                    {selected.length
+                      ? "Type to find another topic, or add a new one."
+                      : `No ${examName(exam) ?? ""} topics yet. Type one to add it.`}
+                  </li>
+                )}
+              </ul>
+              {!query.trim() && hiddenEarlier > 0 && (
+                <button
+                  type="button"
+                  className="td-link"
+                  onClick={() => setShowEarlier((v) => !v)}
+                >
+                  {showEarlier
+                    ? "Hide earlier exams' topics"
+                    : `Show ${hiddenEarlier} topic${hiddenEarlier === 1 ? "" : "s"} from other exams`}
+                </button>
+              )}
+            </div>
           </fieldset>
         )}
         <label className="study-log-minutes">
@@ -374,7 +674,9 @@ function LogStudy({
             Discard
           </Button>
           <Button type="submit" disabled={busy || !course}>
-            {busy ? "Saving…" : `Log to ${courseName(course) || "course"}`}
+            {busy
+              ? "Saving…"
+              : `Log to ${courseName(course) || "course"}${exam ? ` · ${examName(exam)}` : ""}`}
           </Button>
         </div>
       </form>

@@ -33,12 +33,41 @@ test("study timer starts, pauses, follows the account and logs to the course nam
       })
     ).json()
   ).data;
+  // Exam 1 is written and marked; Exam 3 is coming up.
+  for (const a of [
+    {
+      title: "Exam 1",
+      due_date: "2026-10-09",
+      earned_score: 40,
+      maximum_score: 50,
+    },
+    { title: "Exam 3", due_date: "2099-12-04" },
+  ])
+    expect(
+      (
+        await post("/api/v1/assessments", {
+          course_id: course.id,
+          ...a,
+        })
+      ).ok(),
+    ).toBeTruthy();
   const topic = (
     await (
       await post("/api/v1/study_topics", {
         course_id: course.id,
         title: "Chapter 7 money multiplier",
         mastery: "needs_review",
+        notes: "Exam 3 scope",
+      })
+    ).json()
+  ).data;
+  const old = (
+    await (
+      await post("/api/v1/study_topics", {
+        course_id: course.id,
+        title: "Money supply definitions",
+        mastery: "practicing",
+        notes: "Exam 1 prep",
       })
     ).json()
   ).data;
@@ -74,6 +103,27 @@ test("study timer starts, pauses, follows the account and logs to the course nam
     .fill(`${course.code} practice questions and flashcards`);
   await expect(dialog.getByRole("radio", { name: course.code })).toBeChecked();
   await expect(dialog.getByText(/picked from/)).toBeVisible();
+  // Exam 3 is the active context: earlier exams' topics wait behind a link.
+  await expect(dialog.getByRole("radio", { name: /^Exam 3 · / })).toBeChecked();
+  const results = dialog.getByRole("list", { name: "Matching topics" });
+  await expect(results.getByText(topic.title)).toBeVisible();
+  await expect(results.getByText(old.title)).toHaveCount(0);
+  // Searching "money" ranks the Exam 3 topic above the Exam 1 one.
+  await dialog.getByLabel("Search topics").fill("money");
+  await expect(results.getByRole("button").first()).toContainText(topic.title);
+  await expect(results.getByText(old.title)).toBeVisible();
+  await results.getByRole("button", { name: new RegExp(topic.title) }).click();
+  // A near-duplicate isn't added twice; a new topic is tied to Exam 3.
+  await dialog.getByLabel("Search topics").fill("money multiplier chapter 7");
+  await expect(dialog.getByText(/as a new topic/)).toHaveCount(0);
+  await dialog.getByLabel("Search topics").fill("Fiscal multiplier");
+  await dialog
+    .getByRole("button", {
+      name: /Add “Fiscal multiplier” as a new topic for Exam 3/,
+    })
+    .click();
+  await dialog.getByLabel("Search topics").fill("");
+  await dialog.screenshot({ path: "test-results/study-log-modal.png" });
   // Topics of the picked course can be rated; "Got it" checks one off.
   const rate = dialog.getByRole("radiogroup", {
     name: "How well you know Chapter 7 money multiplier",
@@ -83,7 +133,9 @@ test("study timer starts, pauses, follows the account and logs to the course nam
     "aria-checked",
     "true",
   );
-  await dialog.getByRole("button", { name: `Log to ${course.code}` }).click();
+  await dialog
+    .getByRole("button", { name: `Log to ${course.code} · Exam 3` })
+    .click();
   await expect(dialog).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Study", exact: true }),
@@ -94,6 +146,19 @@ test("study timer starts, pauses, follows the account and logs to the course nam
     s.notes.includes("practice questions and flashcards"),
   );
   expect(logged.course_id).toBe(course.id);
+  expect(logged.topic_id).toBe(topic.id);
+  expect(logged.topic_ids).toHaveLength(2);
+  const exam3 = after.assessments.find(
+    (a: { course_id: string; title: string }) =>
+      a.course_id === course.id && a.title === "Exam 3",
+  );
+  expect(logged.assessment_id).toBe(exam3.id);
+  expect(
+    after.study_topics.find(
+      (t: { title: string; course_id: string }) =>
+        t.course_id === course.id && t.title === "Fiscal multiplier",
+    ).assessment_id,
+  ).toBe(exam3.id);
   expect(logged.actual_minutes).toBeGreaterThanOrEqual(1);
   expect(
     after.study_topics.find((t: { id: string }) => t.id === topic.id).mastery,

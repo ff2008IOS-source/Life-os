@@ -79,6 +79,7 @@ export const academicSchemas = {
       suggestion_state: z
         .enum(["active", "suggested", "dismissed"])
         .default("active"),
+      assessment_id: id,
     })
     .strict(),
   study_sessions: z
@@ -90,6 +91,8 @@ export const academicSchemas = {
       end_at: z.iso.datetime({ offset: true }).nullable().default(null),
       actual_minutes: z.number().int().positive().nullable().default(null),
       notes: text,
+      assessment_id: id,
+      topic_ids: z.array(z.uuid()).max(30).default([]),
     })
     .strict()
     .refine(
