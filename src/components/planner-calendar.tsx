@@ -1,4 +1,7 @@
 "use client";
+import type { ReactNode } from "react";
+import { CanvasLink } from "./canvas-link";
+import { canvasAssignmentLink } from "@/lib/canvas/deadline-status";
 import { ReconnectGoogle, needsReconnect } from "./reconnect-google";
 import Link from "next/link";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -64,11 +67,46 @@ function isLong(g: EventGroup) {
 
 type Deadline = {
   canvas_id: string;
+  course_canvas_id?: string;
   title: string;
   due_at: string;
   course_code: string | null;
   submission_state: string;
 };
+
+/** A Canvas deadline on the calendar: tapping it opens the Canvas app. */
+function DeadlineChip({
+  d,
+  className,
+  title,
+  block,
+  children,
+}: {
+  d: Deadline;
+  className: string;
+  title?: string;
+  block?: boolean;
+  children: ReactNode;
+}) {
+  const url = d.course_canvas_id
+    ? canvasAssignmentLink(d.course_canvas_id, d.canvas_id)
+    : null;
+  if (url)
+    return (
+      <CanvasLink href={url} className={className} label={title}>
+        {children}
+      </CanvasLink>
+    );
+  return block ? (
+    <div className={className} title={title}>
+      {children}
+    </div>
+  ) : (
+    <span className={className} title={title}>
+      {children}
+    </span>
+  );
+}
 
 const minuteOf = (iso: string) => {
   const [h, m] = formatInTimeZone(iso, ZONE, "H:m").split(":").map(Number);
@@ -463,13 +501,14 @@ export function PlannerCalendar({
   const dueChips = (day: string, max: number) => {
     const list = [
       ...canvasDue(day).map((d) => (
-        <span
+        <DeadlineChip
           key={"c" + d.canvas_id}
+          d={d}
           className="cal-due"
           title={`${d.course_code ?? ""} ${d.title} · ${dueWhen(d.due_at, today)}`}
         >
           {d.course_code ? <b>{d.course_code}</b> : null} {d.title}
-        </span>
+        </DeadlineChip>
       )),
       ...due(day).map((t) => (
         <button
@@ -549,7 +588,12 @@ export function PlannerCalendar({
     });
   const dueRows = (day: string) => [
     ...canvasDue(day).map((d) => (
-      <div className="agenda-compact-row agenda-due" key={"c" + d.canvas_id}>
+      <DeadlineChip
+        d={d}
+        className="agenda-compact-row agenda-due"
+        key={"c" + d.canvas_id}
+        block
+      >
         <time>{formatInTimeZone(d.due_at, ZONE, "h:mm a")}</time>
         <span className="agenda-row-content">
           <strong>
@@ -558,7 +602,7 @@ export function PlannerCalendar({
           </strong>
           <small>{dueWhen(d.due_at, today)}</small>
         </span>
-      </div>
+      </DeadlineChip>
     )),
     ...due(day).map((t) => (
       <button

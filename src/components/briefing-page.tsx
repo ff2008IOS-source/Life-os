@@ -1,4 +1,5 @@
 "use client";
+import { AssignmentLink } from "./canvas-link";
 import Link from "next/link";
 import { useCurrentTime } from "./use-current-time";
 import { useFocusSession } from "./focus-session-provider";
@@ -437,7 +438,11 @@ export function BriefingPanel({
               <span className="focus-overline">
                 COMING UP IN {nextAssessment.course}
               </span>
-              <h3>{nextAssessment.title}</h3>
+              <h3>
+                <AssignmentLink assessment={nextAssessment}>
+                  {nextAssessment.title}
+                </AssignmentLink>
+              </h3>
               <p className="focus-description"></p>
               <div className="focus-meta">
                 <span>

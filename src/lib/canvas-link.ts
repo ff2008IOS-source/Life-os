@@ -2,10 +2,11 @@
  * Opening an assignment in the Canvas Student app instead of the website.
  *
  * The app answers the `canvas-courses://` scheme followed by the school's
- * Canvas address and the same path the website uses. Phones and tablets try
- * the app first; if it isn't installed the page is still showing a moment
- * later, so the website opens instead. Computers (no Canvas app) get the
- * website in a new tab.
+ * Canvas address and the same path the website uses. Phones and tablets open
+ * the app; Life OS itself never changes page. Computers (no Canvas app) get
+ * the website in a new tab. Safari asks "Open in Canvas?" for every link of
+ * this kind; a website can't turn that question off (the Canvas app only
+ * takes over https links for Instructure's own sign-in addresses).
  */
 const CANVAS_HOST = "canvas.sfu.ca";
 const ASSIGNMENT =
@@ -47,18 +48,8 @@ export function openInCanvas(webUrl: string) {
     window.open(webUrl, "_blank", "noopener");
     return;
   }
-  let left = false;
-  const away = () => {
-    if (document.visibilityState === "hidden") left = true;
-  };
-  document.addEventListener("visibilitychange", away);
-  window.addEventListener("pagehide", away);
-  window.setTimeout(() => {
-    document.removeEventListener("visibilitychange", away);
-    window.removeEventListener("pagehide", away);
-    // Still here: the app isn't installed, so use the website.
-    if (!left && document.visibilityState === "visible")
-      window.location.href = webUrl;
-  }, 1500);
-  window.location.href = app;
+  // Hand the address to the app. Life OS stays on the same page: it never
+  // navigates itself to the Canvas website, even if the app is slow to open
+  // or Safari is still showing its "Open in Canvas?" question.
+  window.location.assign(app);
 }

@@ -4,7 +4,7 @@ test.use({
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
 });
 
-test("clicking a Canvas assignment opens the Canvas app, with the website as fallback", async ({
+test("clicking any Canvas assignment opens the Canvas app and Life OS stays put", async ({
   page,
 }) => {
   await page.goto("/login");
@@ -61,13 +61,16 @@ test("clicking a Canvas assignment opens the Canvas app, with the website as fal
     ).status(),
   ).toBe(200);
   const web = "https://canvas.sfu.ca/courses/998/assignments/998001";
-  // No Canvas app in the test browser: the website is the fallback.
-  await page.route("https://canvas.sfu.ca/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<h1>Canvas web</h1>" }),
-  );
+  // Life OS must never load the Canvas website itself.
+  let webLoaded = false;
+  await page.route("https://canvas.sfu.ca/**", (route) => {
+    webLoaded = true;
+    return route.abort();
+  });
   const tried: string[] = [];
   page.on("request", (r) => tried.push(r.url()));
   page.on("requestfailed", (r) => tried.push(r.url()));
+  const app = "canvas-courses://canvas.sfu.ca/courses/998/assignments/998001";
 
   // School: the title of a synced assignment opens Canvas; details stay here.
   await page.goto(`/areas/academics?course=${course.data.id}&view=assessments`);
@@ -81,13 +84,18 @@ test("clicking a Canvas assignment opens the Canvas app, with the website as fal
   await expect(
     page.getByRole("button", { name: manual, exact: true }),
   ).toBeVisible();
-  await link.click();
-  await page.waitForURL(web, { timeout: 10000 });
-  // The app is tried first; the website only after it didn't open.
-  const app = "canvas-courses://canvas.sfu.ca/courses/998/assignments/998001";
-  expect(tried.indexOf(app)).toBeGreaterThanOrEqual(0);
-  expect(tried.indexOf(app)).toBeLessThan(tried.indexOf(web));
-  await expect(page.getByRole("heading", { name: "Canvas web" })).toBeVisible();
+  // No underline: it reads as the assignment's name, not a web link.
+  expect(
+    await link.evaluate((el) => getComputedStyle(el).textDecorationLine),
+  ).toBe("none");
+
+  // Overview: "Coming up" opens the same assignment in Canvas.
+  await page.goto(`/areas/academics?course=${course.data.id}`);
+  await expect(
+    page
+      .getByRole("region", { name: "Coming up" })
+      .getByRole("link", { name: title }),
+  ).toHaveAttribute("href", web);
 
   // Today: the due list sends the same assignment to Canvas.
   await page.goto("/");
@@ -99,4 +107,31 @@ test("clicking a Canvas assignment opens the Canvas app, with the website as fal
     .getByRole("link", { name: title });
   if (await countdown.count())
     await expect(countdown).toHaveAttribute("href", web);
+
+  // Search: the assignment result opens Canvas too.
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  await expect(async () => {
+    await page.getByRole("button", { name: "Search workspace" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page
+    .getByRole("dialog")
+    .getByRole("textbox", { name: "Search", exact: true })
+    .fill(title);
+  await expect(
+    page.locator(".search-results").getByRole("link", { name: title }),
+  ).toHaveAttribute("href", web);
+
+  // Last (the test browser keeps a pending "open app" prompt afterwards):
+  // tapping it hands the address to the Canvas app and Life OS stays put.
+  await page.keyboard.press("Escape");
+  await page.goto(`/areas/academics?course=${course.data.id}&view=assessments`);
+  const here = page.url();
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await expect.poll(() => tried.includes(app)).toBe(true);
+  await page.waitForTimeout(2500);
+  expect(page.url()).toBe(here);
+  expect(webLoaded).toBe(false);
 });

@@ -1,4 +1,5 @@
 "use client";
+import { AssignmentLink, AssignmentRow } from "./canvas-link";
 import Link from "next/link";
 import { orderTerms, visibleCourses } from "@/lib/course-visibility";
 import { CountdownRing, GradeRing, RollingNumber, SignalBars } from "./living";
@@ -788,9 +789,10 @@ export function AcademicsPanel({
                     <h3>Coming up</h3>
                   </div>
                   {upcoming.slice(0, 5).map((a) => (
-                    <button
+                    <AssignmentRow
                       className="academic-record-row"
                       key={a.id}
+                      assessment={a}
                       onClick={() =>
                         setEdit({ kind: "assessments", record: a })
                       }
@@ -802,19 +804,20 @@ export function AcademicsPanel({
                           due_date: a.due_date as string | null,
                         })}
                       </span>
-                    </button>
+                    </AssignmentRow>
                   ))}
                   {undated.map((a) => (
-                    <button
+                    <AssignmentRow
                       className="academic-record-row"
                       key={a.id}
+                      assessment={a}
                       onClick={() =>
                         setEdit({ kind: "assessments", record: a })
                       }
                     >
                       <strong>{String(a.title)}</strong>
                       <span className="course-when">No due date</span>
-                    </button>
+                    </AssignmentRow>
                   ))}
                   {!upcoming.length && !undated.length && (
                     <p className="course-empty">
@@ -837,9 +840,10 @@ export function AcademicsPanel({
                       </button>
                     </div>
                     {graded.slice(0, 5).map((a) => (
-                      <button
+                      <AssignmentRow
                         className="academic-record-row"
                         key={a.id}
+                        assessment={a}
                         onClick={() => openGrades()}
                       >
                         <strong>{String(a.title)}</strong>
@@ -852,7 +856,7 @@ export function AcademicsPanel({
                             }
                           />
                         </span>
-                      </button>
+                      </AssignmentRow>
                     ))}
                   </section>
                 )}
@@ -999,7 +1003,9 @@ export function AcademicsPanel({
                                 })}
                               </dt>
                               <dd>
-                                {String(a.title)}
+                                <AssignmentLink assessment={a}>
+                                  {String(a.title)}
+                                </AssignmentLink>
                                 {typeof a.weight === "number"
                                   ? ` · ${Number(a.weight)}%`
                                   : ""}
