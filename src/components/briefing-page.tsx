@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCurrentTime } from "./use-current-time";
 import { useFocusSession } from "./focus-session-provider";
+import { startTimerFor } from "./study-timer";
 import { consumerReason } from "@/lib/consumer-copy";
 import { useState, useRef, useEffect } from "react";
 import { CalendarDays, ArrowRight, AlertCircle, Clock3 } from "lucide-react";
@@ -367,13 +368,16 @@ export function BriefingPanel({
                         size="sm"
                         variant="default"
                         disabled={
-                          focus.busy ||
-                          !focus.canStart ||
                           !!focus.session ||
                           !!w.tasks.find((t) => t.id === primary.task_id)
                             ?.recurrence_rule_id
                         }
-                        onClick={() => void focus.start(primary.task_id)}
+                        onClick={() =>
+                          startTimerFor({
+                            id: primary.task_id,
+                            title: primary.title,
+                          })
+                        }
                       >
                         Start focus
                       </Button>

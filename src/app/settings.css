@@ -1040,6 +1040,19 @@
   font-variant-numeric: tabular-nums;
   min-width: 4ch;
 }
+.study-timer-task {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted, inherit);
+}
+@media (max-width: 600px) {
+  .study-timer-task {
+    display: none;
+  }
+}
 .study-timer-dot {
   width: 8px;
   height: 8px;
@@ -1394,10 +1407,8 @@
   gap: var(--space-4);
   padding: var(--space-5) var(--space-6);
   border-radius: 18px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, #c8302a26 0%, transparent 55%),
-    radial-gradient(120% 140% at 100% 0%, #7a4fc226 0%, transparent 55%),
-    var(--surface);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border: 1px solid var(--border);
 }
 .debrief-eyebrow {

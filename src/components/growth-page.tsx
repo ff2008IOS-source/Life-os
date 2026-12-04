@@ -15,6 +15,55 @@ import { reviewAvailability } from "@/lib/temporal-context";
 import { useWorkspace } from "./workspace-provider";
 import { useCurrentTime } from "./use-current-time";
 import { CareerFollowUps } from "./career-follow-ups";
+import { useState, type FormEvent } from "react";
+
+/**
+ * A goal without an open task can't be measured: one box to give it a next
+ * step, saved as a task linked to the goal.
+ */
+function NextStep({ goalId, title }: { goalId: string; title: string }) {
+  const { request, refresh, notify } = useWorkspace();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      const r = (await request("/api/v1/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: text.trim().slice(0, 200),
+          status: "planned",
+        }),
+      })) as { data: { id: string } };
+      await request(`/api/v1/tasks/${r.data.id}/links`, {
+        method: "POST",
+        body: JSON.stringify({ kind: "goal", id: goalId }),
+      });
+      setText("");
+      await refresh();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Couldn’t add the step.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="goal-next-step" onSubmit={save}>
+      <input
+        aria-label={`Next step for ${title}`}
+        placeholder="Add a next step"
+        value={text}
+        maxLength={200}
+        onChange={(e) => setText(e.currentTarget.value)}
+      />
+      <button type="submit" className="td-link" disabled={busy || !text.trim()}>
+        {busy ? "Adding…" : "Add"}
+      </button>
+    </form>
+  );
+}
 
 export function GrowthPage() {
   const { data: raw } = useWorkspace();
@@ -85,10 +134,13 @@ export function GrowthPage() {
         <p className="td-eyebrow area-title">GROWTH</p>
         <h1 className="area-heading">Where you’re headed</h1>
         <p className="td-summary">
-          {goals.length} active goal{goals.length === 1 ? "" : "s"}
-          {stuck
-            ? ` · ${stuck} need${stuck === 1 ? "s" : ""} a next step or a new date`
-            : " · all moving"}
+          {goals.length === 0
+            ? "No active goals yet"
+            : `${goals.length} active goal${goals.length === 1 ? "" : "s"}${
+                stuck
+                  ? ` · ${stuck} need${stuck === 1 ? "s" : ""} a next step or a new date`
+                  : " · each has a next step"
+              }`}
         </p>
       </header>
       <div className="td-grid">
@@ -124,6 +176,7 @@ export function GrowthPage() {
                     </span>
                   </span>
                 </Link>
+                {!next && <NextStep goalId={g.id} title={g.title} />}
               </li>
             ))}
           </ul>

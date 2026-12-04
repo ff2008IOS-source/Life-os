@@ -34,6 +34,7 @@ import type { Goal, Task } from "@/lib/schemas";
 import { useWorkspace } from "./workspace-provider";
 import { useFocusSession } from "./focus-session-provider";
 import { useCurrentTime } from "./use-current-time";
+import { startTimerFor } from "./study-timer";
 import { calendarRequest } from "./use-calendar";
 import type { BriefingController } from "./use-briefing";
 import { taskValues } from "./task-editor";
@@ -213,7 +214,11 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
         await refresh();
         void briefing.reload();
       }
-      if (taskId) await focus.start(taskId);
+      if (taskId)
+        startTimerFor({
+          id: taskId,
+          title: raw.tasks.find((t) => t.id === taskId)?.title ?? item.title,
+        });
     } catch (e) {
       notify(e instanceof Error ? e.message : "Couldn’t start this session.");
     } finally {
@@ -359,7 +364,21 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
   const fmt = (ms: number, pattern = "h:mm a") =>
     formatInTimeZone(ms, zone, pattern);
   const clock = (ms: number) => fmt(ms, "h:mm");
-  const greeting = b?.greeting ?? "Welcome back.";
+  // Greeting from this page's own clock (same zone as the date shown), so it
+  // never says "Good morning" late at night because the server loaded earlier
+  // or reads the zone's offset differently.
+  const greeting = (() => {
+    if (!b?.greeting) return "Welcome back.";
+    const h = Number(fmt(now.getTime(), "H"));
+    const part =
+      h < 5 || h >= 18
+        ? "Good evening"
+        : h < 12
+          ? "Good morning"
+          : "Good afternoon";
+    const name = b.greeting.split(", ").slice(1).join(", ");
+    return name ? `${part}, ${name}` : `${part}.`;
+  })();
 
   if (!b || !agenda)
     return (
@@ -706,13 +725,17 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 : choice
                   ? areaOf(choice.item.title, choice.item.label)
                   : "other"
-            } ${choice && leaving.isLeaving(choice.item.key) ? "lv-leaving" : ""}`}
+            } ${choice && leaving.isLeaving(choice.item.key) ? "lv-leaving" : ""} ${!session && !choice && !reviewTopic ? "td-now-quiet" : ""}`}
             aria-label="Do this next"
           >
             {(session || choice) && (
-              <span className="poster-number" aria-hidden>
-                {session ? Math.floor(elapsed / 60) : choice!.minutes}
-              </span>
+              <span
+                className="poster-number"
+                aria-hidden
+                data-n={String(
+                  session ? Math.floor(elapsed / 60) : choice!.minutes,
+                )}
+              />
             )}
             {session ? (
               <>
@@ -876,11 +899,11 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
             ) : (
               <>
                 <div className="td-now-top">
-                  <span className="td-kicker">
-                    {reviewTopic
-                      ? "Nothing urgent · worth reviewing"
-                      : "All done"}
-                  </span>
+                  {reviewTopic && (
+                    <span className="td-kicker">
+                      Nothing urgent · worth reviewing
+                    </span>
+                  )}
                   {windowText && (
                     <span className="td-now-window">{windowText}</span>
                   )}
@@ -888,11 +911,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 {reviewTopic ? (
                   <h2 className="td-now-title">Review {reviewTopic.title}</h2>
                 ) : (
-                  <Swish>
-                    <strong className="td-now-title">
-                      Nothing needs doing right now.
-                    </strong>
-                  </Swish>
+                  <p className="td-now-title">Nothing needs doing right now.</p>
                 )}
                 {reviewTopic && (
                   <div className="td-actions">
@@ -1035,11 +1054,10 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 ))}
               </div>
             )}
-            {agenda.timeline.length === 0 && (
+            {/* The header already says when the calendar is empty. */}
+            {agenda.timeline.length === 0 && !hasCalendars && (
               <p className="td-muted">
-                {hasCalendars
-                  ? "No commitments or suggested work today."
-                  : "Connect Google Calendar in Settings to see your day here."}
+                Connect Google Calendar in Settings to see your day here.
               </p>
             )}
             <ol className="td-timeline river">
@@ -1139,7 +1157,10 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               policy={b.planning.policy}
               tasks={data.tasks}
             />
-            <ol className="skyline" aria-label="How full each day is">
+            <ol
+              className={`skyline ${skyline.every((d) => !d.busyMinutes) ? "skyline-empty" : ""}`}
+              aria-label="How full each day is"
+            >
               {skyline.map((d) => (
                 <li
                   key={d.date}
@@ -1173,7 +1194,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
             <div className="headline-numbers week-numbers">
               <div className="area-study">
                 <b>{(agenda.week.focusMinutes / 60).toFixed(1)}h</b>
-                <span>Focus time logged</span>
+                <span>Study and work logged</span>
                 <RhythmDots
                   days={weekDays}
                   filled={b.weekly.focus_days ?? []}

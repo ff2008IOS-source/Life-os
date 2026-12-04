@@ -61,7 +61,11 @@ export function todayPriorities(
 export function personalGreeting(name: string, now = new Date()) {
   const hour = Number(formatInTimeZone(now, TIMEZONE, "H"));
   const greeting =
-    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    hour < 5 || hour >= 18
+      ? "Good evening"
+      : hour < 12
+        ? "Good morning"
+        : "Good afternoon";
   const first = name.trim().split(/\s+/)[0];
   return first ? `${greeting}, ${first}.` : `${greeting}.`;
 }

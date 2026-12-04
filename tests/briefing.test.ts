@@ -110,6 +110,15 @@ it("greets from the configured timezone and supports a fallback without hardcode
       "Asia/Tokyo",
     ),
   ).toBe("Good morning, friend.");
+  // Just after midnight is still the evening, not "Good morning".
+  expect(
+    briefingGreeting(
+      "",
+      "friend",
+      new Date("2026-11-12T15:30:00Z"),
+      "Asia/Tokyo",
+    ),
+  ).toBe("Good evening, friend.");
   const d = buildBriefing(base());
   expect(d.summary.completed_yesterday).toBe(0);
   expect(d.recommendations).toEqual([]);
