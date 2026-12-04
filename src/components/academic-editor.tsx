@@ -162,6 +162,7 @@ const definitions: Record<AcademicKind, Field[]> = {
         ["mastered", "Mastered (my self-assessment)"],
       ],
     },
+    { key: "assessment_id", label: "Exam it's for", table: "assessments" },
     { key: "notes", label: "Practice evidence / next drill", type: "textarea" },
   ],
   study_sessions: [

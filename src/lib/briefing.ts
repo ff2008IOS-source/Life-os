@@ -893,7 +893,20 @@ export function buildBriefing(input: BriefingInput) {
       ].sort(),
       // Nearest exam first; topics already tested wait for final prep.
       needs_review: timedTopics(
-        input.topics.filter((t) => t.mastery === "needs_review"),
+        input.topics
+          .filter((t) => t.mastery === "needs_review")
+          // A topic linked to an exam carries that exam's name, so its
+          // timing follows the link rather than guessing from the title.
+          .map((t) => {
+            const linked = (t as { assessment_id?: string | null })
+              .assessment_id;
+            const exam = linked
+              ? input.assessments.find((a) => a.id === linked)
+              : undefined;
+            return exam
+              ? { ...t, notes: `${exam.title}\n${t.notes ?? ""}` }
+              : t;
+          }),
         input.assessments.map((a) => ({
           course_id: a.course_id,
           title: a.title,

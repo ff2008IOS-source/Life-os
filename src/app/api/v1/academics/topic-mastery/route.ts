@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authorized, ApiError } from "@/lib/auth";
 import { checkMutation, dbError, failure, readJson } from "@/lib/http";
 
-/** Set how well you know study topics after a session (or undo it). */
+/** Set how well you know study topics after a session (or undo it), and keep suggested topics you studied. */
 export async function POST(request: Request) {
   try {
     checkMutation(request);
@@ -12,15 +12,16 @@ export async function POST(request: Request) {
       .object({
         topics: z
           .array(
-            z.object({
-              topic_id: z.uuid(),
-              mastery: z.enum([
-                "unstudied",
-                "practicing",
-                "needs_review",
-                "mastered",
-              ]),
-            }),
+            z
+              .object({
+                topic_id: z.uuid(),
+                mastery: z
+                  .enum(["unstudied", "practicing", "needs_review", "mastered"])
+                  .optional(),
+                /** A suggested topic you studied becomes one of your topics. */
+                activate: z.literal(true).optional(),
+              })
+              .refine((t) => t.mastery || t.activate),
           )
           .min(1)
           .max(100),
@@ -31,7 +32,10 @@ export async function POST(request: Request) {
     for (const t of x.topics) {
       const r = await db
         .from("study_topics")
-        .update({ mastery: t.mastery })
+        .update({
+          ...(t.mastery ? { mastery: t.mastery } : {}),
+          ...(t.activate ? { suggestion_state: "active" } : {}),
+        })
         .eq("user_id", user.id)
         .eq("id", t.topic_id)
         .select("id,mastery")
