@@ -6,6 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { serverAdmin } from "./supabase/admin";
 import { dbError } from "./http";
 import {
+  assessmentReminder,
   deadlineReminder,
   quietNow,
   validPushEndpoint,
@@ -38,6 +39,24 @@ export async function generateNotifications(userId: string, now = new Date()) {
     const n = deadlineReminder(t, now);
     return n ? [n] : [];
   });
+  // Exams and assignments: the deadlines that matter most to a student.
+  const assessments = await db
+    .from("assessments")
+    .select(
+      "id,title,due_at,due_date,earned_score,submission_state,owner_completed_at,dropped,courses(code)",
+    )
+    .eq("user_id", userId)
+    .or(
+      `due_at.gte.${new Date(now.getTime() - 86400000).toISOString()},due_date.gte.${localDate(new Date(now.getTime() - 86400000))}`,
+    )
+    .limit(500);
+  dbError(assessments.error);
+  for (const a of (assessments.data ?? []) as unknown as (Parameters<
+    typeof assessmentReminder
+  >[0] & { courses?: { code?: string } | null })[]) {
+    const n = assessmentReminder({ ...a, code: a.courses?.code }, now);
+    if (n) candidates.push(n);
+  }
   const calendars = await db
     .from("calendars")
     .select("id,name,sync_error,updated_at")
@@ -102,26 +121,9 @@ export async function generateNotifications(userId: string, now = new Date()) {
         deduplication_key: `canvas-error:${canvas.data.expires_at}:${createHash("sha256").update(canvas.data.last_error).digest("hex").slice(0, 16)}`,
       });
   }
-  const preparedChecks = await db
-    .from("personal_workflow_runs")
-    .select("id,workflow_type")
-    .eq("user_id", userId)
-    .not("scheduled_for", "is", null)
-    .gte("generated_at", new Date(now.getTime() - 7 * 86400000).toISOString())
-    .order("generated_at", { ascending: false })
-    .limit(20);
-  dbError(preparedChecks.error);
-  for (const run of preparedChecks.data ?? [])
-    candidates.push({
-      category:
-        run.workflow_type === "daily_check" ? "deadlines" : "weekly_review",
-      title:
-        run.workflow_type === "daily_check"
-          ? "Your daily check is ready"
-          : "Your career debrief is ready",
-      body: "Open Weekly Review to read the saved check and choose any next actions.",
-      deduplication_key: `personal-workflow:${run.id}`,
-    });
+  // The prepared daily check and career debrief are not announced: 22 of the
+  // first 37 notices were "Your daily check is ready" and none were opened.
+  // They're still prepared and shown in Weekly Review.
   const prefs = await db
     .from("notification_preferences")
     .select("*")

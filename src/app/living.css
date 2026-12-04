@@ -104,11 +104,6 @@
     transform: translateY(-6px) scale(0.985);
   }
 }
-.lv-check {
-  stroke-dasharray: 22;
-  stroke-dashoffset: 22;
-  animation: lv-draw 0.35s 0.05s var(--lv-ease) forwards;
-}
 @keyframes lv-draw {
   to {
     stroke-dashoffset: 0;
@@ -142,32 +137,16 @@
   background: var(--lv-sky);
 }
 .lv-sky-morning {
-  --lv-sky: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--warning) 16%, transparent),
-    transparent 70%
-  );
+  --lv-sky: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 .lv-sky-day {
-  --lv-sky: linear-gradient(
-    120deg,
-    color-mix(in srgb, #8fb0ff 13%, transparent),
-    transparent 70%
-  );
+  --lv-sky: color-mix(in srgb, #8fb0ff 13%, transparent);
 }
 .lv-sky-evening {
-  --lv-sky: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--accent) 16%, transparent),
-    color-mix(in srgb, #8fb0ff 7%, transparent) 75%
-  );
+  --lv-sky: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .lv-sky-night {
-  --lv-sky: linear-gradient(
-    120deg,
-    color-mix(in srgb, #8fb0ff 10%, transparent),
-    transparent 70%
-  );
+  --lv-sky: color-mix(in srgb, #8fb0ff 10%, transparent);
 }
 .td-greet-row {
   display: flex;
@@ -251,9 +230,10 @@
   margin: 6px 0 2px;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
   text-align: center;
+  max-width: 100%;
 }
 .lv-rhythm span {
   font-size: 11px;
@@ -261,8 +241,8 @@
 }
 .lv-rhythm i {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: min(18px, 100%);
+  aspect-ratio: 1;
   margin: 4px auto 0;
   border-radius: 50%;
   border: 2px solid var(--border);
@@ -542,10 +522,6 @@
   }
   .lv-ball {
     animation: none;
-  }
-  .lv-check {
-    animation: none;
-    stroke-dashoffset: 0;
   }
   .lv-arc-done,
   .lv-arc-sun,

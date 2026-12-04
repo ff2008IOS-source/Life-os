@@ -155,7 +155,7 @@ export function briefingGreeting(
   zone: string,
 ) {
   const h = Number(formatInTimeZone(now, zone, "H"));
-  return `${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${name.trim().split(/\s+/)[0] || fallback || "there"}.`;
+  return `${h < 5 || h >= 18 ? "Good evening" : h < 12 ? "Good morning" : "Good afternoon"}, ${name.trim().split(/\s+/)[0] || fallback || "there"}.`;
 }
 const finished = (status: string) =>
   ["completed", "cancelled"].includes(status);

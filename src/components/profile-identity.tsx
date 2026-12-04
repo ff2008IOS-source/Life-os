@@ -1,4 +1,5 @@
 "use client";
+import { visibleArea } from "@/lib/visible-areas";
 import Image from "next/image";
 import { useId, useState } from "react";
 import { useWorkspace } from "./workspace-provider";
@@ -131,9 +132,9 @@ export function ProfilePictureSettings() {
         <div>
           <h2>{name}</h2>
           <LocalClock />
-          {!!data.areas.length && (
+          {data.areas.some(visibleArea) && (
             <ul className="st-area-chips" aria-label="Your life areas">
-              {data.areas.map((a) => (
+              {data.areas.filter(visibleArea).map((a) => (
                 <li key={a.id} className={`area-${areaClassOf(a.name)}`}>
                   {a.name}
                 </li>
@@ -147,7 +148,6 @@ export function ProfilePictureSettings() {
         profile.
       </p>
       <div className="briefing-actions">
-        <ProfileAvatar />
         <label>
           Choose profile picture
           <input

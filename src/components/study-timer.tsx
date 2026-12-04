@@ -28,7 +28,19 @@ type TimerState = {
   started_at: string;
   paused_at: string | null;
   paused_ms: number;
+  /** Started from a task ("Start focus"): the time can go to the task. */
+  task_id?: string | null;
+  task_title?: string | null;
 } | null;
+
+/** Start the one timer for a task, from anywhere (Today's "Start focus"). */
+export function startTimerFor(task: { id: string; title: string }) {
+  window.dispatchEvent(
+    new CustomEvent("lifeos:start-timer", {
+      detail: { task_id: task.id, task_title: task.title },
+    }),
+  );
+}
 type Course = { id: string; code: string; title: string | null };
 type Topic = {
   id: string;
@@ -70,9 +82,27 @@ const clock = (ms: number) => {
 export function StudyTimer() {
   const [timer, setTimer] = usePreference<TimerState>("study_timer", null);
   const [now, setNow] = useState(() => Date.now());
-  const [logging, setLogging] = useState<{ end: string; ms: number } | null>(
-    null,
-  );
+  const [logging, setLogging] = useState<{
+    end: string;
+    ms: number;
+    task: { id: string; title: string } | null;
+  } | null>(null);
+  useEffect(() => {
+    const start = (e: Event) => {
+      const d = (e as CustomEvent<{ task_id: string; task_title: string }>)
+        .detail;
+      if (timer) return;
+      setTimer({
+        started_at: new Date().toISOString(),
+        paused_at: null,
+        paused_ms: 0,
+        task_id: d.task_id,
+        task_title: d.task_title,
+      });
+    };
+    window.addEventListener("lifeos:start-timer", start);
+    return () => window.removeEventListener("lifeos:start-timer", start);
+  }, [timer, setTimer]);
   useEffect(() => {
     if (!timer || timer.paused_at) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -116,6 +146,7 @@ export function StudyTimer() {
             ).toISOString()}
             ended_at={logging.end}
             minutes={Math.max(1, Math.round(logging.ms / 60000))}
+            task={logging.task}
             onDone={() => setLogging(null)}
           />
         )}
@@ -132,6 +163,11 @@ export function StudyTimer() {
       <span className="study-timer-time" aria-live="off">
         {clock(ms)}
       </span>
+      {timer.task_title && (
+        <span className="study-timer-task" title={timer.task_title}>
+          {timer.task_title}
+        </span>
+      )}
       {timer.paused_at ? (
         <button
           type="button"
@@ -164,7 +200,13 @@ export function StudyTimer() {
         aria-label="Stop and log study time"
         onClick={() => {
           const end = new Date().toISOString();
-          setLogging({ end, ms: elapsed(timer, Date.parse(end)) });
+          setLogging({
+            end,
+            ms: elapsed(timer, Date.parse(end)),
+            task: timer.task_id
+              ? { id: timer.task_id, title: timer.task_title ?? "Task" }
+              : null,
+          });
           setTimer(null);
         }}
       >
@@ -178,20 +220,25 @@ function LogStudy({
   started_at,
   ended_at,
   minutes: measured,
+  task = null,
   onDone,
 }: {
   started_at: string;
   ended_at: string;
   minutes: number;
+  /** The task the timer was started for, if any. */
+  task?: { id: string; title: string } | null;
   onDone: () => void;
 }) {
   const [courses, setCourses] = useState<Course[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [assessments, setAssessments] = useState<ContextAssessment[]>([]);
   const [lastStudied, setLastStudied] = useState<Record<string, number>>({});
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(task?.title ?? "");
   const [minutes, setMinutes] = useState(measured);
+  /** A course id, "" for "not for a course" (task time), null = guess. */
   const [picked, setPicked] = useState<string | null>(null);
+  const [taskDone, setTaskDone] = useState(false);
   /** The exam you said you're studying for; undefined = let Life OS work it out. */
   const [examPick, setExamPick] = useState<string | null | undefined>(
     undefined,
@@ -249,7 +296,12 @@ function LogStudy({
     () => matchStudy(notes, courses, topics),
     [notes, courses, topics],
   );
-  const course = picked ?? guess.course_id;
+  // With a task and no course named, the time goes to the task.
+  const course =
+    picked === ""
+      ? null
+      : (picked ?? (task && !guess.sure ? null : guess.course_id));
+  const toTask = !!task && !course;
   const exams = useMemo(
     () => (course ? courseExams(course, assessments, now) : []),
     [course, assessments, now],
@@ -381,16 +433,56 @@ function LogStudy({
     <Modal
       open
       onOpenChange={(o) => !o && onDone()}
-      title={`${minutes} minute${minutes === 1 ? "" : "s"} studied`}
-      description="Say what you covered; Life OS picks the course and the exam, and you can change either."
+      title={`${minutes} minute${minutes === 1 ? "" : "s"} ${task ? "worked" : "studied"}`}
+      description={
+        task
+          ? "Logged to the task, or to a course's study log if it was study."
+          : "Say what you covered; Life OS picks the course and the exam, and you can change either."
+      }
     >
       <form
         className="study-log"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!course) return setError("Pick the course this was for.");
+          if (!course && !task)
+            return setError("Pick the course this was for.");
           setBusy(true);
           setError("");
+          if (toTask && task) {
+            try {
+              // The same record a finished work session makes on the task.
+              const started = await calendarRequest<{
+                session: { id: string; version: number };
+              }>("/api/v1/focus", {
+                method: "POST",
+                body: JSON.stringify({
+                  action: "start",
+                  task_id: task.id,
+                  request_id: crypto.randomUUID(),
+                }),
+              });
+              await calendarRequest("/api/v1/focus", {
+                method: "POST",
+                body: JSON.stringify({
+                  action: "finish",
+                  session_id: started.session.id,
+                  version: started.session.version,
+                  request_id: crypto.randomUUID(),
+                  actual_minutes: Math.min(1440, minutes),
+                  finish_task: taskDone,
+                  notes: notes.trim().slice(0, 2000),
+                }),
+              });
+              window.dispatchEvent(new Event("lifeos:changed"));
+              onDone();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Couldn't save.");
+            } finally {
+              setBusy(false);
+            }
+            return;
+          }
+          if (!course) return;
           try {
             const ids = selected.filter(
               (id) => topicById.get(id)?.course_id === course,
@@ -402,7 +494,7 @@ function LogStudy({
                 topic_id: ids[0] ?? null,
                 topic_ids: ids,
                 assessment_id: exam?.id ?? null,
-                task_id: null,
+                task_id: task?.id ?? null,
                 start_at: started_at,
                 end_at: ended_at,
                 actual_minutes: minutes,
@@ -457,6 +549,18 @@ function LogStudy({
             )}
           </legend>
           <div>
+            {task && (
+              <label className="study-chip">
+                <input
+                  type="radio"
+                  name="study-course"
+                  value=""
+                  checked={!course}
+                  onChange={() => setPicked("")}
+                />
+                <span>Not a course · task only</span>
+              </label>
+            )}
             {courses.map((c) => (
               <label key={c.id} className="study-chip">
                 <input
@@ -652,6 +756,16 @@ function LogStudy({
             </div>
           </fieldset>
         )}
+        {toTask && (
+          <label className="inline-check">
+            <input
+              type="checkbox"
+              checked={taskDone}
+              onChange={(e) => setTaskDone(e.currentTarget.checked)}
+            />
+            Mark “{task!.title}” done
+          </label>
+        )}
         <label className="study-log-minutes">
           Minutes
           <input
@@ -673,10 +787,12 @@ function LogStudy({
           <Button type="button" variant="ghost" onClick={onDone}>
             Discard
           </Button>
-          <Button type="submit" disabled={busy || !course}>
+          <Button type="submit" disabled={busy || (!course && !task)}>
             {busy
               ? "Saving…"
-              : `Log to ${courseName(course) || "course"}${exam ? ` · ${examName(exam)}` : ""}`}
+              : toTask
+                ? "Log to task"
+                : `Log to ${courseName(course) || "course"}${exam ? ` · ${examName(exam)}` : ""}`}
           </Button>
         </div>
       </form>
