@@ -1,3 +1,4 @@
+import { withCanvasUrls } from "@/lib/canvas/assignment-links";
 import { formatInTimeZone } from "date-fns-tz";
 import { withOwnerCompletion } from "./academic-grades";
 import { lifeIdeas, type IdeaInput } from "./life-ideas";
@@ -99,7 +100,10 @@ export async function loadBriefing(
           user.id,
           "assessments",
           "id,title,course_id,task_id,due_at,due_date,submission_state,verification_status,earned_score,maximum_score,weight,dropped,source_key,source_status,score_unit,version,owner_completed_at",
-        ).then(withOwnerCompletion),
+        )
+          .then(withOwnerCompletion)
+          // Canvas pages so a click opens the Canvas app; optional.
+          .then((rows) => withCanvasUrls(db, user.id, rows).catch(() => rows)),
       [],
     ),
     optional(

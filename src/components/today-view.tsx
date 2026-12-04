@@ -11,6 +11,7 @@ import { areaOf, weekSkyline } from "@/lib/areas";
 import { minutesLabel } from "@/lib/calendar-style";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { CanvasLink } from "./canvas-link";
 import { formatInTimeZone } from "date-fns-tz";
 import {
   AlertTriangle,
@@ -1267,32 +1268,44 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 <ul className="td-due">
                   {openDue.map((d) => (
                     <li key={d.key}>
-                      <Link
-                        href={d.href}
-                        className={d.status === "done" ? "td-done" : undefined}
-                      >
-                        <span
-                          className={`td-badge ${d.urgent ? "td-badge-hot" : ""}`}
-                        >
-                          <b>{dayBadge(d.due, now)}</b>
-                          <small>
-                            {fmt(d.due, "h:mma")
-                              .replace(":00", "")
-                              .toLowerCase()}
-                          </small>
-                        </span>
-                        <span className="td-due-text">
-                          <strong>{d.title}</strong>
-                          <span>
-                            {d.label} ·{" "}
-                            {d.status === "done"
-                              ? "handed in"
-                              : d.status === "planned"
-                                ? `planned ${fmt(d.plannedAt!)} today`
-                                : "not planned yet"}
-                          </span>
-                        </span>
-                      </Link>
+                      {(() => {
+                        const body = (
+                          <>
+                            <span
+                              className={`td-badge ${d.urgent ? "td-badge-hot" : ""}`}
+                            >
+                              <b>{dayBadge(d.due, now)}</b>
+                              <small>
+                                {fmt(d.due, "h:mma")
+                                  .replace(":00", "")
+                                  .toLowerCase()}
+                              </small>
+                            </span>
+                            <span className="td-due-text">
+                              <strong>{d.title}</strong>
+                              <span>
+                                {d.label} ·{" "}
+                                {d.status === "done"
+                                  ? "handed in"
+                                  : d.status === "planned"
+                                    ? `planned ${fmt(d.plannedAt!)} today`
+                                    : "not planned yet"}
+                              </span>
+                            </span>
+                          </>
+                        );
+                        const cls = d.status === "done" ? "td-done" : undefined;
+                        // Synced from Canvas: straight to the Canvas app.
+                        return d.canvas ? (
+                          <CanvasLink href={d.canvas} className={cls}>
+                            {body}
+                          </CanvasLink>
+                        ) : (
+                          <Link href={d.href} className={cls}>
+                            {body}
+                          </Link>
+                        );
+                      })()}
                     </li>
                   ))}
                 </ul>

@@ -136,6 +136,10 @@ export function reconcileAssessments<T extends RecordRow>(
         : evidence.every((a) => a.submission_state === "submitted")
           ? "submitted"
           : base.submission_state,
+      // Grouped records keep a Canvas page if any of them came from Canvas.
+      ...(!base.canvas_url && family.some((a) => a.canvas_url)
+        ? { canvas_url: family.find((a) => a.canvas_url)!.canvas_url }
+        : {}),
       source_records: family,
       components: evidence,
       alternatives,

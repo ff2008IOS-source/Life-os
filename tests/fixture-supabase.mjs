@@ -216,6 +216,30 @@ const server = createServer((req, res) => {
         return send(200, { ok: true });
       }
       if (
+        url.pathname === "/__fixtures/canvas-assignment-link" &&
+        req.method === "POST"
+      ) {
+        // Links an existing assessment to a synced Canvas assignment page.
+        const id = `998:${Date.now()}`;
+        await db.query(
+          "insert into canvas_records(user_id,resource_type,canvas_id,course_canvas_id,payload) values($1,'assignment',$2,'998',$3::jsonb)",
+          [
+            uid,
+            id,
+            JSON.stringify({
+              id: 998001,
+              name: "[TEST] linked assignment",
+              html_url: "https://canvas.sfu.ca/courses/998/assignments/998001",
+            }),
+          ],
+        );
+        await db.query(
+          "insert into canvas_mappings(user_id,resource_type,canvas_id,local_id,local_table) values($1,'assignment',$2,$3,'assessments')",
+          [uid, id, body.assessment_id],
+        );
+        return send(200, { ok: true });
+      }
+      if (
         url.pathname === "/__fixtures/canvas-course" &&
         req.method === "POST"
       ) {

@@ -1318,3 +1318,26 @@ b {
   outline: 2px solid var(--accent);
   outline-offset: 6px;
 }
+
+/* Assignment titles synced from Canvas open the Canvas app. */
+a.assessment-title {
+  display: inline-block;
+  text-decoration: none;
+}
+a.assessment-title:hover {
+  text-decoration: underline;
+}
+.assessment-details-btn {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.assessment-details-btn:hover {
+  color: var(--text);
+  border-color: var(--text);
+}

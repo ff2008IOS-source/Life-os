@@ -1,4 +1,5 @@
 "use client";
+import { CanvasLink } from "./canvas-link";
 import {
   type AssessmentGroup,
   assessmentStatus,
@@ -160,12 +161,32 @@ export function AssessmentTable({
                 }
               >
                 <td>
-                  <button
-                    className="assessment-title"
-                    onClick={() => setSelected(a)}
-                  >
-                    {String(a.title)}
-                  </button>
+                  {typeof a.canvas_url === "string" ? (
+                    <>
+                      {/* Synced from Canvas: the title opens the Canvas app. */}
+                      <CanvasLink
+                        href={a.canvas_url}
+                        className="assessment-title"
+                      >
+                        {String(a.title)}
+                      </CanvasLink>
+                      <button
+                        type="button"
+                        className="assessment-details-btn"
+                        aria-label={`Details for ${String(a.title)}`}
+                        onClick={() => setSelected(a)}
+                      >
+                        Details
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      className="assessment-title"
+                      onClick={() => setSelected(a)}
+                    >
+                      {String(a.title)}
+                    </button>
+                  )}
                   {a.dropped === true && (
                     <span className="badge">Excluded</span>
                   )}
@@ -289,6 +310,14 @@ export function AssessmentTable({
                 done={detail.submission_state === "completed"}
                 onSaved={onSaved}
               />
+            )}
+            {typeof detail.canvas_url === "string" && (
+              <CanvasLink
+                href={detail.canvas_url}
+                className="button button-outline"
+              >
+                Open in Canvas
+              </CanvasLink>
             )}
             <AssessmentPreparation assessment={detail} onSaved={onSaved} />
             <details className="briefing-detail tech-detail">

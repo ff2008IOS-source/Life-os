@@ -4,6 +4,7 @@ import { withOwnerCompletion } from "@/lib/academic-grades";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dbError } from "@/lib/http";
 import type { AcademicData } from "@/components/academic-editor";
+import { withCanvasUrls } from "@/lib/canvas/assignment-links";
 export async function readAcademics(
   db: SupabaseClient,
   userId: string,
@@ -28,7 +29,12 @@ export async function readAcademics(
     String(t.suggestion_state ?? "active");
   return {
     ...data,
-    assessments: reconcileAssessments(data.assessments),
+    assessments: reconcileAssessments(
+      // A missing Canvas link never stops School from loading.
+      await withCanvasUrls(db, userId, data.assessments).catch(
+        () => data.assessments,
+      ),
+    ),
     study_topics: data.study_topics.filter((t) => state(t) === "active"),
     topic_suggestions: data.study_topics.filter(
       (t) => state(t) === "suggested",
