@@ -1,5 +1,6 @@
 "use client";
 import {
+  countdown,
   daysUntil,
   isAhead,
   isExam,
@@ -115,7 +116,26 @@ export function AcademicsPanel({
     termChoice,
     initialCourse,
   );
-  const current = courses.find((c) => c.id === courseId) ?? courses[0];
+  // With no course chosen, open the one whose next assessment comes first,
+  // not whichever sorts first alphabetically.
+  const soonest = (() => {
+    let best: { id: string; at: number } | null = null;
+    for (const a of data.assessments) {
+      if (a.dropped || !isAhead(a as LifecycleInput, now)) continue;
+      const at = moment(a as LifecycleInput)!.at;
+      if (
+        courses.some((c) => c.id === a.course_id) &&
+        (!best || at < best.at)
+      )
+        best = { id: String(a.course_id), at };
+    }
+    return best?.id;
+  })();
+  const current =
+    courses.find((c) => c.id === courseId) ??
+    courses.find((c) => c.id === initialCourse) ??
+    courses.find((c) => c.id === soonest) ??
+    courses[0];
   const selected = current?.id;
   const assessments = data.assessments
       .filter((a) => a.course_id === selected)
@@ -182,25 +202,6 @@ export function AcademicsPanel({
       return weighted;
     }
     return null;
-  };
-  /** Share of the course grade already decided (0–100), with confirmed rules. */
-  const decidedFor = (courseKey: string) => {
-    const course = data.courses.find((c) => c.id === courseKey);
-    if (
-      course?.grading_rules_confirmed !== true ||
-      course.grading_method === "unknown"
-    )
-      return null;
-    return academicGrade(
-      String(course.grading_method),
-      data.assessments.filter(
-        (a) => a.course_id === courseKey,
-      ) as unknown as GradeAssessment[],
-      data.grading_categories.filter(
-        (g) => g.course_id === courseKey,
-      ) as unknown as GradeCategory[],
-      { inventoryComplete: false, rulesVerified: true },
-    ).graded_weight;
   };
   // One lifecycle for every screen (see assessment-lifecycle.ts): exams
   // leave "Coming up" once written; coursework past due stays, as overdue.
@@ -338,13 +339,25 @@ export function AcademicsPanel({
       )}
       <div className="course-switcher">
         <div
-          className="course-chips course-shelf"
+          className="course-chips course-shelf course-tabs"
           role="radiogroup"
           aria-label="Selected course"
         >
-          {courses.map((c, i) => {
+          {courses.map((c) => {
             const avg = averageFor(c.id);
-            const decided = decidedFor(c.id);
+            // The course's next assessment, so the tab says what's coming.
+            const next = data.assessments
+              .filter(
+                (a) =>
+                  a.course_id === c.id &&
+                  !a.dropped &&
+                  isAhead(a as LifecycleInput, now),
+              )
+              .sort(
+                (x, y) =>
+                  moment(x as LifecycleInput)!.at -
+                  moment(y as LifecycleInput)!.at,
+              )[0];
             return (
               <button
                 key={c.id}
@@ -352,31 +365,16 @@ export function AcademicsPanel({
                 data-course-id={c.id}
                 aria-label={`${String(c.code)} · ${String(c.title ?? "")}${avg !== null ? ` · average ${Math.round(avg)}%` : ""}`}
                 aria-checked={c.id === selected}
-                className={`course-chip spine spine-${i % 6} ${c.id === selected ? "active" : ""}`}
+                className={`course-chip course-tab ${c.id === selected ? "active" : ""}`}
                 onClick={() => setCourseId(c.id)}
               >
-                <strong className="spine-code">{String(c.code)}</strong>
-                {decided !== null && decided < 100 && (
-                  <span
-                    className="spine-open"
-                    style={{ height: `${(100 - decided) * 0.62}%` }}
-                    aria-hidden
-                  />
-                )}
-                <span
-                  className="spine-fill"
-                  style={{
-                    height: `${avg !== null ? Math.max(12, avg * 0.8) : 0}%`,
-                  }}
-                  aria-hidden
-                >
-                  {avg !== null && <b>{Math.round(avg)}</b>}
+                <strong>{String(c.code)}</strong>
+                <span>
+                  {avg !== null ? `${Math.round(avg)}%` : "No marks yet"}
+                  {next
+                    ? ` · ${String(next.title)} ${countdown(next as LifecycleInput, now)!.toLowerCase().replace(/^in /, "in ")}`
+                    : ""}
                 </span>
-                {avg === null && (
-                  <span className="spine-none" aria-hidden>
-                    —
-                  </span>
-                )}
               </button>
             );
           })}

@@ -93,6 +93,16 @@ export function GrowthPage() {
     (p) => p.status === "active" && !p.deleted_at && !p.archived_at,
   );
   const review = reviewAvailability(now, zone);
+  // The first goal with a concrete next step leads the page.
+  const lead = goals.find((x) => x.next && !x.late) ?? goals.find((x) => x.next);
+  const goalTaskIds = new Set(data.goalTasks.map((l) => l.task_id));
+  const doneThisWeek = data.tasks.filter(
+    (t) =>
+      goalTaskIds.has(t.id) &&
+      t.status === "completed" &&
+      !!t.completed_at &&
+      now.getTime() - Date.parse(t.completed_at) < 7 * 86400000,
+  ).length;
   const stuck = goals.filter((x) => x.late || !x.next).length;
   const tiles = [
     {
@@ -130,17 +140,32 @@ export function GrowthPage() {
     formatInTimeZone(new Date(d + "T12:00:00Z"), "UTC", "MMM d");
   return (
     <div className="td">
-      <header className="td-header area-band area-paper area-career">
-        <p className="td-eyebrow area-title">GROWTH</p>
-        <h1 className="area-heading">Where you’re headed</h1>
+      <header className="td-header">
+        <p className="td-eyebrow">GROWTH</p>
+        <h1 className="td-headline">
+          {lead
+            ? `Next: ${lead.next!.title}`
+            : goals.length
+              ? "Every goal needs a next step"
+              : "Where you’re headed"}
+        </h1>
         <p className="td-summary">
-          {goals.length === 0
-            ? "No active goals yet"
-            : `${goals.length} active goal${goals.length === 1 ? "" : "s"}${
-                stuck
-                  ? ` · ${stuck} need${stuck === 1 ? "s" : ""} a next step or a new date`
-                  : " · each has a next step"
-              }`}
+          {[
+            lead ? `For “${lead.g.title}”` : null,
+            goals.length === 0
+              ? "No active goals yet"
+              : `${goals.length} active goal${goals.length === 1 ? "" : "s"}${
+                  stuck
+                    ? ` · ${stuck} need${stuck === 1 ? "s" : ""} a next step or a new date`
+                    : ""
+                }`,
+            // Evidence, not a score: steps actually finished this week.
+            doneThisWeek
+              ? `${doneThisWeek} goal step${doneThisWeek === 1 ? "" : "s"} done in the last 7 days`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
       </header>
       <div className="td-grid">
@@ -182,7 +207,7 @@ export function GrowthPage() {
           </ul>
         </section>
         <CareerFollowUps />
-        <nav className="td-tiles" aria-label="Growth areas">
+        <nav className="td-tiles td-tiles-list" aria-label="Growth areas">
           {tiles.map((t) => (
             <Link key={t.href} href={t.href} className="td-tile">
               <span className="td-tile-icon" aria-hidden>

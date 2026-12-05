@@ -1,0 +1,228 @@
+/*
+ * Life OS visual rules. Loaded last, so these win over the older layers.
+ *
+ * 1. Type does the hierarchy. One headline per page (what matters now),
+ *    card titles at 18px, body 15–16px, metadata 13–14px in the muted ink.
+ * 2. Warm neutral base, one accent. The accent marks the main action and
+ *    the current place; area colours appear only as thin rules and dots.
+ * 3. Surfaces are earned. The page header sits on the page, not in a box.
+ *    Cards group related content; only "Do this next" gets emphasis, and it
+ *    gets it from size and position, not a saturated fill or a watermark.
+ * 4. Dividers before boxes: lists of links are rows with hairlines, not
+ *    stacks of cards.
+ * 5. Every control shows focus, is at least 44px tall on touch screens, and
+ *    motion stops when the system asks for reduced motion.
+ */
+
+/* 1 · Type */
+.td-headline {
+  margin: 2px 0 0;
+  font-size: clamp(26px, 3.4vw, 34px);
+  font-weight: 680;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-wrap: balance;
+  max-width: 34ch;
+}
+.td-header .td-greeting {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--secondary);
+  margin: 0;
+}
+.td-header .td-summary {
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 70ch;
+  margin-top: 4px;
+}
+.td-header .td-actions {
+  margin-top: 12px;
+}
+
+/* 3 · Surfaces: the page header is not a card */
+.td > .td-header {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 4px 0 8px;
+}
+.td > .td-header::before {
+  content: none;
+}
+
+/* "Do this next": emphasis by size and position, on a calm surface */
+.td-now.shape-poster {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--area, var(--accent));
+  padding: 22px 24px;
+}
+.shape-poster .td-now-title {
+  color: var(--text);
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 700;
+  max-width: 28ch;
+}
+.shape-poster .td-kicker,
+.shape-poster .td-now-window {
+  color: var(--secondary);
+}
+.shape-poster .td-chip {
+  background: var(--surface-hover);
+  color: var(--text);
+  border-color: var(--border);
+}
+.shape-poster .td-btn-primary,
+.shape-poster .td-btn-light {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.shape-poster .td-btn-outline {
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.shape-poster .td-btn-outline:hover {
+  background: var(--surface-hover);
+}
+.shape-poster .td-timer {
+  color: var(--text);
+}
+.poster-number {
+  display: none;
+}
+
+/* The quote: a sign-off at the bottom, small and quiet */
+.td-quote.td-quote-end {
+  margin: 32px 0 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  max-width: 60ch;
+  gap: 12px;
+}
+.td-quote-end .td-quote-face {
+  width: 36px;
+  height: 36px;
+  box-shadow: none;
+}
+.td-quote-end > div {
+  border-left: 0;
+  padding-left: 0;
+}
+.td-quote-end blockquote {
+  font-size: 15px;
+  color: var(--secondary);
+}
+.td-quote-end figcaption {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 4 · Lists of places: rows with hairlines, not a stack of cards */
+.td-tiles.td-tiles-list {
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.td-tiles-list .td-tile {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  min-height: 56px;
+  padding: 12px 16px;
+}
+.td-tiles-list .td-tile + .td-tile {
+  border-top: 1px solid var(--border);
+}
+.td-tiles-list .td-tile:hover {
+  background: var(--surface-hover);
+}
+
+/* School: a row of courses that says what's next in each */
+.course-shelf.course-tabs {
+  height: auto;
+  border-bottom: 0;
+  align-items: stretch;
+  gap: 8px;
+  padding: 2px 2px 6px;
+}
+.course-chip.course-tab {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  min-width: 132px;
+  max-width: 240px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.course-chip.course-tab strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.course-chip.course-tab span {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.course-chip.course-tab:hover {
+  background: var(--surface-hover);
+}
+.course-chip.course-tab.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* Overdue coursework reads as overdue, quietly */
+.academic-record-row.is-overdue .course-when {
+  color: var(--danger);
+}
+
+/* 5 · Focus, touch and motion */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .td-btn,
+  .button,
+  .td-link,
+  .course-chip,
+  .tab {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Why "Do this next" picked this */
+.td-now-why {
+  margin: 6px 0 2px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--secondary);
+  max-width: 60ch;
+}

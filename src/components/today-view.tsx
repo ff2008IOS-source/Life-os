@@ -6,7 +6,7 @@ import { overlapKey } from "@/lib/overlaps";
 import { WeekFitLine } from "./week-fit-line";
 import { wrapUp } from "@/lib/wrap-up";
 import { FollowUpNudge } from "./career-follow-ups";
-import { DayArc, RhythmDots, Shimmer, Swish, useLeaving } from "./living";
+import { RhythmDots, Shimmer, Swish, useLeaving } from "./living";
 import { areaOf, weekSkyline } from "@/lib/areas";
 import { minutesLabel } from "@/lib/calendar-style";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -25,7 +25,13 @@ import {
   Target,
   X,
 } from "lucide-react";
-import { buildAgenda, type Agenda, type WorkItem } from "@/lib/today-agenda";
+import {
+  buildAgenda,
+  whyNext,
+  type Agenda,
+  type WorkItem,
+} from "@/lib/today-agenda";
+import { dayMode, hoursText } from "@/lib/day-mode";
 import {
   countdown,
   dateConflict,
@@ -443,22 +449,6 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
     .filter(Boolean)
     .join(" · ");
 
-  // The day arc: where now sits in the saved planning window.
-  const hourNow =
-    Number(fmt(now.getTime(), "H")) + Number(fmt(now.getTime(), "m")) / 60;
-  const dayStart = b.planning.policy.start_hour;
-  const dayEnd = b.planning.policy.end_hour;
-  const dayFraction = (hourNow - dayStart) / Math.max(1, dayEnd - dayStart);
-  const minutesLeft = Math.max(0, Math.round((dayEnd - hourNow) * 60));
-  const ahead = agenda.timeline.filter((e) => e.start > now.getTime()).length;
-  const sky =
-    hourNow < 5 || hourNow >= 21
-      ? "night"
-      : hourNow < 11
-        ? "morning"
-        : hourNow < 17
-          ? "day"
-          : "evening";
   const weekDays = Array.from({ length: 7 }, (_, i) =>
     fmt(agenda.week.start + i * 86400000 + 12 * 3600000, "yyyy-MM-dd"),
   );
@@ -477,6 +467,51 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
   );
   const busiest = Math.max(240, ...skyline.map((d) => d.busyMinutes));
   const freeToday = agenda.gaps.reduce((n, g) => n + g.minutes, 0);
+  // What kind of day it is decides the headline (see day-mode.ts).
+  const busyMinutes = agenda.timeline
+    .filter((e) => e.kind === "event")
+    .reduce((n, e) => n + (e.end - e.start) / 60000, 0);
+  const mode = dayMode({
+    assessments: examRows,
+    now,
+    zone,
+    busyMinutes,
+    freeMinutes: freeToday,
+    gaps: agenda.gaps,
+  });
+  const dayHeadline =
+    mode.kind === "exam"
+      ? {
+          title:
+            `${mode.exam.course ?? ""} ${mode.exam.title} ${mode.when === "Today" ? "is today" : mode.when.replace("Today, ", "at ")}`.trim(),
+          detail:
+            "Once it’s written, tell Life OS: the countdown, reminders and study suggestions move on to what’s next.",
+        }
+      : mode.kind === "after-exam"
+        ? {
+            title:
+              `${mode.exam.course ?? ""} ${mode.exam.title} is done`.trim(),
+            detail: [
+              mode.graded ? "Graded." : "Grade pending.",
+              mode.next
+                ? `Next: ${mode.next.exam.course ?? ""} ${mode.next.exam.title}, ${mode.next.when.toLowerCase()}.`
+                : "No more exams on record.",
+            ].join(" "),
+          }
+        : mode.kind === "busy"
+          ? {
+              title: `Full day: ${hoursText(mode.busyMinutes)} of commitments`,
+              detail: mode.nextFree
+                ? `Next opening ${fmt(mode.nextFree.start)}, ${hoursText(mode.nextFree.minutes)}. ${summary}`
+                : `No open time left today. ${summary}`,
+            }
+          : {
+              title:
+                mode.freeMinutes >= 60
+                  ? `Open day: ${hoursText(mode.freeMinutes)} free`
+                  : "Most of today is spoken for",
+              detail: summary || "Nothing scheduled yet today.",
+            };
   // The next exam still ahead (Canvas first, calendar times for date-only
   // entries); a written exam leaves at once, graded or not.
   const examRow = nextExam(examRows, now, zone);
@@ -616,7 +651,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
 
   return (
     <div className="td">
-      <header className={`td-header lv-sky lv-sky-${sky}`}>
+      <header className="td-header">
         <div className="td-header-row">
           <div className="td-eyebrow">
             <h1 className="td-h1">Today</h1>
@@ -654,39 +689,32 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               </span>
             ))}
         </div>
-        <figure className="td-quote" aria-label="Quote of the day">
-          <QuotePortrait name={quote.by} />
-          <div>
-            <blockquote>“{quote.text}”</blockquote>
-            <figcaption>
-              <b>{quote.by}</b> · {quote.role}
-            </figcaption>
-          </div>
-        </figure>
         <div className="td-greet-row">
           <div>
             <p className="td-greeting">{greeting.replace(/\.$/, "")}</p>
-            <p className="td-summary">
-              {summary || "Nothing scheduled yet today."}
-            </p>
+            <h2 className="td-headline">{dayHeadline.title}</h2>
+            <p className="td-summary">{dayHeadline.detail}</p>
+            {mode.kind === "exam" && (
+              <div className="td-actions">
+                <button
+                  type="button"
+                  className="td-btn td-btn-primary"
+                  disabled={busy === "done:" + mode.exam.id}
+                  onClick={() =>
+                    void markAssessmentDone(mode.exam.id, "Marked written")
+                  }
+                >
+                  <Check size={15} aria-hidden /> I’ve written it
+                </button>
+                <Link
+                  className="td-btn td-btn-outline"
+                  href={`/areas/academics?course=${(mode.exam as { course_id?: string }).course_id ?? ""}&view=study`}
+                >
+                  Exam topics
+                </Link>
+              </div>
+            )}
           </div>
-          <DayArc
-            fraction={dayFraction}
-            label={
-              hourNow < dayStart
-                ? `Day starts at ${dayStart % 12 || 12} ${dayStart < 12 ? "AM" : "PM"}`
-                : minutesLeft === 0
-                  ? "Day’s plan is done"
-                  : `${Math.floor(minutesLeft / 60)}h ${minutesLeft % 60}m left`
-            }
-            detail={
-              minutesLeft === 0
-                ? undefined
-                : ahead
-                  ? `${ahead} thing${ahead === 1 ? "" : "s"} still ahead`
-                  : "Nothing else scheduled"
-            }
-          />
         </div>
         <div className="headline-numbers" aria-label="Today at a glance">
           {agenda.next.length > 0 && (
@@ -768,15 +796,6 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
             } ${choice && leaving.isLeaving(choice.item.key) ? "lv-leaving" : ""} ${!session && !choice && !reviewTopic ? "td-now-quiet" : ""}`}
             aria-label="Do this next"
           >
-            {(session || choice) && (
-              <span
-                className="poster-number"
-                aria-hidden
-                data-n={String(
-                  session ? Math.floor(elapsed / 60) : choice!.minutes,
-                )}
-              />
-            )}
             {session ? (
               <>
                 <div className="td-now-top">
@@ -846,6 +865,14 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 <h2 key={choice.item.key} className="td-now-title lv-arrive">
                   {choice.item.title}
                 </h2>
+                {(() => {
+                  const why = whyNext(
+                    choice.item,
+                    now.getTime(),
+                    choice === everything[0],
+                  );
+                  return why ? <p className="td-now-why">{why}</p> : null;
+                })()}
                 <div className="td-chips">
                   <span className="td-chip">{choice.item.label}</span>
                   <span className="td-chip td-chip-hot">
@@ -1310,7 +1337,8 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                 Check which is right.
               </p>
             ))}
-            {b.source_errors.includes("academics") ? null : agenda.due.length === 0 ? (
+            {b.source_errors.includes("academics") ? null : agenda.due
+                .length === 0 ? (
               <p className="td-muted">Nothing due in the next seven days.</p>
             ) : (
               <>
@@ -1509,6 +1537,16 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
           )}
         </div>
       </div>
+      {/* The day's quote: a quiet sign-off, never ahead of the agenda. */}
+      <figure className="td-quote td-quote-end" aria-label="Quote of the day">
+        <QuotePortrait name={quote.by} />
+        <div>
+          <blockquote>“{quote.text}”</blockquote>
+          <figcaption>
+            <b>{quote.by}</b> · {quote.role}
+          </figcaption>
+        </div>
+      </figure>
     </div>
   );
 }

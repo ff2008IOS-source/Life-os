@@ -742,3 +742,36 @@ export function buildAgenda(input: AgendaInput) {
   };
 }
 export type Agenda = ReturnType<typeof buildAgenda>;
+
+/**
+ * One plain sentence on why "Do this next" picked this, from the same facts
+ * the ordering used (overdue first, then the nearest deadline, then
+ * priority). Null when there is nothing honest to say.
+ */
+export function whyNext(
+  item: WorkItem,
+  nowMs: number,
+  firstPick: boolean,
+): string | null {
+  if (item.kind === "topic" || item.kind === "idea")
+    return item.dueText && item.dueText !== "no deadline" ? item.dueText : null;
+  const parts: string[] = [];
+  if (item.due !== null && item.due < nowMs)
+    parts.push("It's overdue, and overdue work comes first");
+  else if (item.due !== null)
+    parts.push(
+      firstPick
+        ? "It has the nearest deadline of anything open"
+        : "It's the next deadline after what you skipped",
+    );
+  else if (item.priority >= 4) parts.push("You marked it urgent");
+  else if (item.priority >= 3) parts.push("You marked it high priority");
+  const goal = item.goals[0]?.title;
+  if (goal) parts.push(`it moves “${goal}” forward`);
+  if (!parts.length) return null;
+  const s =
+    parts.length > 1
+      ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1)
+      : parts[0];
+  return s[0].toUpperCase() + s.slice(1) + ".";
+}
