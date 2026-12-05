@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
 import { Button } from "./ui/button";
+import { onSuccessfulSave, snapshot } from "@/lib/unsaved-guard";
 export function Modal({
   open,
   onOpenChange,
@@ -19,47 +20,52 @@ export function Modal({
   children: React.ReactNode;
   drawer?: boolean;
   /**
-   * Ask before closing (Esc, tapping outside, ✕) once something was typed
-   * or changed in it, so a stray tap can't throw away unsaved work. Saving
-   * closes the dialog directly and never asks.
+   * Ask before closing (Esc, tapping outside, ✕) while something typed or
+   * changed in it isn't saved. Only a save the server accepts, or choosing
+   * Discard, clears it; other buttons and failed saves don't.
    */
   guard?: boolean;
 }) {
-  const touched = useRef(false);
+  // The values when you first reached for a control (or after the last
+  // successful save); null means nothing unsaved. See unsaved-guard.ts.
+  const content = useRef<HTMLDivElement>(null);
+  const baseline = useRef<string | null>(null);
   useEffect(() => {
-    if (open) touched.current = false;
+    if (!open) return;
+    baseline.current = null;
+    // A save the server accepted: what's on screen is now saved.
+    return onSuccessfulSave(() => {
+      baseline.current = null;
+    });
   }, [open]);
+  const dirty = () =>
+    baseline.current !== null && snapshot(content.current) !== baseline.current;
   const change = (next: boolean) => {
     if (
       !next &&
       guard &&
-      touched.current &&
+      dirty() &&
       !window.confirm("Discard your changes? They haven’t been saved.")
     )
       return;
     onOpenChange(next);
   };
-  const mark = (e: React.SyntheticEvent) => {
+  // About to change something: remember how it looked before.
+  const reach = (e: React.SyntheticEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest("[data-no-guard]")) return;
-    touched.current = true;
-  };
-  // Saving or running an action inside the dialog deals with what was typed,
-  // so closing afterwards doesn't ask. Only typing that was left alone does.
-  const handled = (e: React.SyntheticEvent) => {
-    const b = (e.target as HTMLElement).closest("button");
-    if (b && !b.closest(".dialog-close")) touched.current = false;
+    if (baseline.current !== null || t.closest("[data-no-guard]")) return;
+    if (t.closest("input, textarea, select, [contenteditable='true'], label"))
+      baseline.current = snapshot(content.current);
   };
   return (
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content
+          ref={content}
           className={`dialog-content ${drawer ? "drawer" : ""}`}
-          onInputCapture={mark}
-          onChangeCapture={mark}
-          onClickCapture={handled}
-          onSubmitCapture={() => (touched.current = false)}
+          onFocusCapture={reach}
+          onPointerDownCapture={reach}
         >
           <Dialog.Title className="dialog-title">{title}</Dialog.Title>
           <Dialog.Description className="dialog-description">

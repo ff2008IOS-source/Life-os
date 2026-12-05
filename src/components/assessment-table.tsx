@@ -1,4 +1,5 @@
 "use client";
+import { isExam } from "@/lib/assessment-lifecycle";
 import { CanvasLink } from "./canvas-link";
 import {
   type AssessmentGroup,
@@ -309,6 +310,7 @@ export function AssessmentTable({
               <OwnerDone
                 id={String(detail.id)}
                 done={detail.submission_state === "completed"}
+                exam={isExam(detail.title)}
                 onSaved={onSaved}
               />
             )}
@@ -319,6 +321,17 @@ export function AssessmentTable({
               >
                 Open in Canvas
               </CanvasLink>
+            )}
+            {typeof detail.canvas_url === "string" && (
+              // Always a way in, even when the app isn't installed.
+              <a
+                href={detail.canvas_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="td-link"
+              >
+                Open in browser
+              </a>
             )}
             <AssessmentPreparation assessment={detail} onSaved={onSaved} />
             <details className="briefing-detail tech-detail">
@@ -358,10 +371,13 @@ export function AssessmentTable({
 function OwnerDone({
   id,
   done,
+  exam = false,
   onSaved,
 }: {
   id: string;
   done: boolean;
+  /** Exams are written, not handed in. */
+  exam?: boolean;
   onSaved: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -387,12 +403,24 @@ function OwnerDone({
           }
         }}
       >
-        {busy ? "Saving…" : done ? "Mark as not done" : "Mark done"}
+        {busy
+          ? "Saving…"
+          : exam
+            ? done
+              ? "Not written yet"
+              : "Mark written"
+            : done
+              ? "Mark as not done"
+              : "Mark done"}
       </Button>
       <p className="small muted">
-        {done
-          ? "You marked this done. Canvas had nothing to submit."
-          : "For work with nothing to hand in on Canvas, like research participation credits."}
+        {exam
+          ? done
+            ? "Marked written. It stays in your grades; countdowns and reminders have moved on."
+            : "Tell Life OS you've written it, so Today and study move on to the next exam."
+          : done
+            ? "You marked this done. Canvas had nothing to submit."
+            : "For work with nothing to hand in on Canvas, like research participation credits."}
       </p>
       {error && (
         <p role="alert" className="error-message">

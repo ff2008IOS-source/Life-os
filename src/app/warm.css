@@ -1354,3 +1354,39 @@ a.canvas-link {
 .search-result-wrap {
   display: contents;
 }
+
+/* Canvas app didn't open: the website, one tap away. */
+.canvas-fallback {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 8px 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.9375rem;
+}
+.canvas-fallback a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  padding: 6px 4px;
+}
+.canvas-fallback button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 6px 10px;
+  min-height: 36px;
+  cursor: pointer;
+}
