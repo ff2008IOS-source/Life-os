@@ -484,8 +484,12 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       ? {
           title:
             `${mode.exam.course ?? ""} ${mode.exam.title} ${mode.when === "Today" ? "is today" : mode.when.replace("Today, ", "at ")}`.trim(),
-          detail:
+          detail: [
             "Once it’s written, tell Life OS: the countdown, reminders and study suggestions move on to what’s next.",
+            summary,
+          ]
+            .filter(Boolean)
+            .join(" "),
         }
       : mode.kind === "after-exam"
         ? {
@@ -496,7 +500,10 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               mode.next
                 ? `Next: ${mode.next.exam.course ?? ""} ${mode.next.exam.title}, ${mode.next.when.toLowerCase()}.`
                 : "No more exams on record.",
-            ].join(" "),
+              summary,
+            ]
+              .filter(Boolean)
+              .join(" "),
           }
         : mode.kind === "busy"
           ? {

@@ -65,7 +65,11 @@ test("one timer: task time logs to the task, goals get a next step, Today stays 
   });
   await page.goto("/growth");
   await expect(
-    page.getByRole("heading", { name: "Where you’re headed" }),
+    // Growth's headline names the next goal step, or asks for one.
+    page.getByRole("heading", {
+      level: 1,
+      name: /Every goal needs a next step|^Next: |Where you’re headed/,
+    }),
   ).toBeVisible();
   await expect(page.locator(".td-summary").first()).not.toContainText(
     "all moving",
@@ -76,7 +80,7 @@ test("one timer: task time logs to the task, goals get a next step, Today stays 
   const stepTitle = `[TEST] Finish the VLOOKUP module ${Date.now()}`;
   await step.fill(stepTitle);
   await step.press("Enter");
-  await expect(page.getByText(`Next: ${stepTitle}`)).toBeVisible();
+  await expect(page.getByText(`Next: ${stepTitle}`).first()).toBeVisible();
   await expect(step).toHaveCount(0);
 
   // Today: no "All done" celebration, and the week dots stay in their column.
