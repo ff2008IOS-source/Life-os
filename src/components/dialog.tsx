@@ -50,22 +50,33 @@ export function Modal({
       return;
     onOpenChange(next);
   };
-  // About to change something: remember how it looked before.
-  const reach = (e: React.SyntheticEvent) => {
-    const t = e.target as HTMLElement;
-    if (baseline.current !== null || t.closest("[data-no-guard]")) return;
+  // About to change something: remember how it looked before. Taken on the
+  // first press, key or text input in a control, not on focus: a dialog
+  // focuses its first field while it's still filling in its own defaults.
+  const reach = (target: EventTarget | null) => {
+    const t = target as HTMLElement | null;
+    if (!t?.closest || baseline.current !== null) return;
+    if (t.closest("[data-no-guard]")) return;
     if (t.closest("input, textarea, select, [contenteditable='true'], label"))
       baseline.current = snapshot(content.current);
+  };
+  // beforeinput covers paste, autofill and dictation (no key press).
+  const attach = (el: HTMLDivElement | null) => {
+    content.current = el;
+    if (!el) return;
+    const onBeforeInput = (e: Event) => reach(e.target);
+    el.addEventListener("beforeinput", onBeforeInput, true);
+    return () => el.removeEventListener("beforeinput", onBeforeInput, true);
   };
   return (
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content
-          ref={content}
+          ref={attach}
           className={`dialog-content ${drawer ? "drawer" : ""}`}
-          onFocusCapture={reach}
-          onPointerDownCapture={reach}
+          onPointerDownCapture={(e) => reach(e.target)}
+          onKeyDownCapture={(e) => reach(e.target)}
         >
           <Dialog.Title className="dialog-title">{title}</Dialog.Title>
           <Dialog.Description className="dialog-description">
