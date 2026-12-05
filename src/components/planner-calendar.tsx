@@ -46,6 +46,7 @@ import { isGame } from "@/lib/basketball";
 import { isClash, overlapKey } from "@/lib/overlaps";
 import { useAcceptedOverlaps } from "./use-overlaps";
 import { usePreference } from "./use-preference";
+import { useWorkspace } from "./workspace-provider";
 import { localDate } from "@/lib/dates";
 import type { Task } from "@/lib/schemas";
 
@@ -170,6 +171,7 @@ export function PlannerCalendar({
   const until = format(addDays(days.at(-1)!, 1), "yyyy-MM-dd");
   const { data, events, error, busy, message, setMessage, sync, reload } =
     useCalendar(from, until);
+  const { notify } = useWorkspace();
   // Saved to the account so they hold on every device.
   const [hidden, setHiddenPref] = usePreference<string[]>(
     "calendar_hidden",
@@ -411,33 +413,61 @@ export function PlannerCalendar({
     ),
   ];
 
+  // The latest events, so an undo finds the session's current version.
+  const eventsRef = useRef(events);
+  useEffect(() => {
+    eventsRef.current = events;
+  }, [events]);
+  const sendMove = (
+    ws: NonNullable<EventGroup["event"]["work_session"]>,
+    start_at: string,
+    end_at: string,
+  ) =>
+    calendarRequest("/api/v1/calendar/managed/move", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "move",
+        request_id: crypto.randomUUID(),
+        block_id: ws.block_id,
+        version: ws.version,
+        start_at,
+        end_at,
+        confirmed: true,
+      }),
+    });
+
   async function moveBlock(g: EventGroup, deltaMinutes: number, toDay: string) {
     const ws = g.event.work_session;
     if (!ws?.version || !g.event.start_at || !g.event.end_at) return;
-    const fromDay = localDate(g.event.start_at);
+    const from = { start: g.event.start_at, end: g.event.end_at };
+    const fromDay = localDate(from.start);
     const shift =
       deltaMinutes * 60000 +
       (Date.parse(fromZonedTime(`${toDay}T12:00:00`, ZONE).toISOString()) -
         Date.parse(fromZonedTime(`${fromDay}T12:00:00`, ZONE).toISOString()));
     if (!shift) return;
+    const start = new Date(Date.parse(from.start) + shift).toISOString();
     setMoving(true);
     try {
-      await calendarRequest("/api/v1/calendar/managed/move", {
-        method: "POST",
-        body: JSON.stringify({
-          action: "move",
-          request_id: crypto.randomUUID(),
-          block_id: ws.block_id,
-          version: ws.version,
-          start_at: new Date(
-            Date.parse(g.event.start_at) + shift,
-          ).toISOString(),
-          end_at: new Date(Date.parse(g.event.end_at) + shift).toISOString(),
-          confirmed: true,
-        }),
-      });
-      setMessage("Work session moved.");
+      await sendMove(
+        ws,
+        start,
+        new Date(Date.parse(from.end) + shift).toISOString(),
+      );
       await reload();
+      setDetails(null);
+      notify(
+        `Work session moved to ${formatInTimeZone(start, ZONE, "EEE, MMM d 'at' h:mm a")}.`,
+        async () => {
+          const now = eventsRef.current.find(
+            (e) => e.work_session?.block_id === ws.block_id,
+          )?.work_session;
+          if (!now?.version)
+            throw Error("That session changed. Refresh, then move it back.");
+          await sendMove(now, from.start, from.end);
+          await reload();
+        },
+      );
     } catch (e) {
       setMessage(
         e instanceof Error ? e.message : "That session couldn't move.",
@@ -1213,8 +1243,43 @@ export function PlannerCalendar({
               <>
                 <p className="small muted">
                   Life OS reservation · {details.event.work_session.status}.
-                  Drag it on the calendar to move it.
+                  Drag it on the calendar, or move it here.
                 </p>
+                {details.event.work_session.version &&
+                  details.event.start_at && (
+                    <div
+                      className="cal-move-buttons"
+                      role="group"
+                      aria-label="Move this session"
+                    >
+                      {(
+                        [
+                          ["30 min earlier", -30, 0],
+                          ["30 min later", 30, 0],
+                          ["Next day", 0, 1],
+                        ] as const
+                      ).map(([label, minutes, days]) => (
+                        <Button
+                          key={label}
+                          variant="outline"
+                          disabled={moving}
+                          onClick={() => {
+                            const d = localDate(details.event.start_at!);
+                            void moveBlock(
+                              details,
+                              minutes,
+                              format(
+                                addDays(new Date(d + "T12:00:00"), days),
+                                "yyyy-MM-dd",
+                              ),
+                            );
+                          }}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 <Link className="text-link" href="/settings?section=planning">
                   Manage work session
                 </Link>

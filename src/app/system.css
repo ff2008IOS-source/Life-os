@@ -226,3 +226,11 @@
   color: var(--secondary);
   max-width: 60ch;
 }
+
+/* Week: move a work session without dragging (iPad, keyboard) */
+.cal-move-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
