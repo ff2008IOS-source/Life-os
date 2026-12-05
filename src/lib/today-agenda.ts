@@ -185,7 +185,10 @@ export function relativeDue(
   const time = hasTime ? " " + formatInTimeZone(due, zone, "h:mm a") : "";
   if (day < today)
     return `overdue since ${formatInTimeZone(due, zone, "MMM d")}`;
-  if (day === today) return `today${time}`;
+  if (day === today)
+    return hasTime && due < now.getTime()
+      ? `overdue since${time}`
+      : `today${time}`;
   if (day === addDays(today, 1)) return `tomorrow${time}`;
   if (day <= addDays(today, 6))
     return formatInTimeZone(due, zone, "EEE") + time;
@@ -755,6 +758,11 @@ export function whyNext(
 ): string | null {
   if (item.kind === "topic" || item.kind === "idea")
     return item.dueText && item.dueText !== "no deadline" ? item.dueText : null;
+  // An exam isn't a deadline to beat; on its day, the point is a last review.
+  if (item.kind === "assessment" && isExam(item.title) && item.due !== null)
+    return item.dueText.startsWith("today")
+      ? "It's today: a short review of its topics before you write it."
+      : "It's the next exam, so its topics come before other work.";
   const parts: string[] = [];
   if (item.due !== null && item.due < nowMs)
     parts.push("It's overdue, and overdue work comes first");

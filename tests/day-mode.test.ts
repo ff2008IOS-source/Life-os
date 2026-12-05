@@ -143,3 +143,38 @@ describe("whyNext", () => {
     ).toBe("Weak on Exam 2");
   });
 });
+
+describe("Do this next wording", () => {
+  it("a timed item past its time today reads overdue, not due today", async () => {
+    const { relativeDue } = await import("@/lib/today-agenda");
+    const now = fromZonedTime("2026-12-05T01:20:00", "America/Vancouver");
+    const due = fromZonedTime(
+      "2026-12-05T00:59:00",
+      "America/Vancouver",
+    ).getTime();
+    expect(relativeDue(due, true, now, "America/Vancouver")).toBe(
+      "overdue since 12:59 AM",
+    );
+    expect(relativeDue(due + 86400000, true, now, "America/Vancouver")).toBe(
+      "tomorrow 12:59 AM",
+    );
+  });
+  it("an exam on its day is a last review, not a deadline", () => {
+    const exam: WorkItem = {
+      key: "e",
+      kind: "assessment",
+      id: "e",
+      task_id: null,
+      title: "Exam 3",
+      label: "ECON 115",
+      due: Date.parse("2026-12-05T06:59:00Z"),
+      dueText: "today",
+      minutes: 60,
+      goals: [],
+      priority: 4,
+    };
+    expect(whyNext(exam, Date.parse("2026-12-04T22:00:00Z"), true)).toMatch(
+      /^It's today/,
+    );
+  });
+});
