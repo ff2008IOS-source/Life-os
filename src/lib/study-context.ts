@@ -15,6 +15,8 @@
  * Pure, so every rule is tested.
  */
 
+import { hasPassed, isSettled, moment } from "./assessment-lifecycle";
+
 export type ContextAssessment = {
   id: string;
   course_id: string;
@@ -23,6 +25,8 @@ export type ContextAssessment = {
   due_date?: string | null;
   /** Has a mark. */
   graded?: boolean;
+  submission_state?: string | null;
+  owner_completed_at?: string | null;
 };
 export type ContextTopic = {
   id: string;
@@ -57,12 +61,9 @@ const EXAM_NUMBER =
   /\b(?:exam|midterm|mid-term|mid|mt|knowledge\s+test|test)\s*#?\s*(\d{1,2})\b/i;
 const FINAL = /\bfinal\b/i;
 
-const dueOf = (a: { due_at?: string | null; due_date?: string | null }) =>
-  a.due_at
-    ? Date.parse(a.due_at)
-    : a.due_date
-      ? Date.parse(a.due_date + "T23:59:00-07:00")
-      : null;
+// Vancouver dates with daylight saving (a fixed −07:00 was an hour off all
+// winter); written = graded, marked written, or its day/time has passed.
+const dueOf = (a: ContextAssessment) => moment(a)?.at ?? null;
 
 /** A course's exams in order: numbered first (1, 2, 3…), then the final. */
 export function courseExams(
@@ -80,7 +81,8 @@ export function courseExams(
       : Number(a.title.match(EXAM_NUMBER)?.[1] ?? NaN) || null;
     const key = final ? "final" : number ? `n:${number}` : `a:${a.id}`;
     const when = dueOf(a);
-    const written = !!a.graded || (when !== null && when < now);
+    const written =
+      !!a.graded || isSettled(a) || hasPassed(a, new Date(now));
     const same = out.find((e) => e.key === key);
     if (same) {
       same.ids.push(a.id);

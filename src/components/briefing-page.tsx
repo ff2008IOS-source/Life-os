@@ -1,4 +1,5 @@
 "use client";
+import { isAhead, moment } from "@/lib/assessment-lifecycle";
 import { AssignmentLink } from "./canvas-link";
 import Link from "next/link";
 import { useCurrentTime } from "./use-current-time";
@@ -58,25 +59,12 @@ export function BriefingPanel({
     d?.attention.filter(
       (a) => !hideConnectionAlerts || a.kind !== "connection",
     ) ?? [];
+  // The same rule as Today and School: written exams and handed-in work
+  // drop out; date-only entries count for their whole day.
   const nextAssessment = d?.assessments
-    .filter((a) => {
-      const day =
-        a.due_date ??
-        (a.due_at
-          ? formatInTimeZone(a.due_at, d.timezone, "yyyy-MM-dd")
-          : null);
-      return (
-        !a.dropped &&
-        !["submitted", "returned", "excused"].includes(a.submission_state) &&
-        day &&
-        day >= d.today &&
-        (!a.due_at || Date.parse(a.due_at) >= Date.parse(d.refreshed_at))
-      );
-    })
-    .sort((a, b) =>
-      (a.due_at ?? a.due_date ?? "").localeCompare(
-        b.due_at ?? b.due_date ?? "",
-      ),
+    .filter((a) => !a.dropped && isAhead(a, now, d.timezone))
+    .sort(
+      (a, b) => moment(a, d.timezone)!.at - moment(b, d.timezone)!.at,
     )[0];
   const assessmentHref = nextAssessment
     ? `/areas/academics?course=${nextAssessment.course_id}&assessment=${nextAssessment.id}#assessment-${nextAssessment.id}`

@@ -4,6 +4,12 @@
  * settings section), so a result is always one tap from what you meant.
  */
 import { canvasAssignmentUrl } from "./canvas-link";
+import {
+  countdown,
+  isExam,
+  phase,
+  type LifecycleInput,
+} from "./assessment-lifecycle";
 export type SearchEntry = {
   kind: string;
   title: string;
@@ -147,7 +153,10 @@ const PAGES: SearchEntry[] = [
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
-export function buildSearchIndex(src: SearchSources): SearchEntry[] {
+export function buildSearchIndex(
+  src: SearchSources,
+  now: Date = new Date(),
+): SearchEntry[] {
   const out: SearchEntry[] = [...PAGES];
   const courseCode = new Map<string, string>();
   for (const c of src.academic?.courses ?? []) {
@@ -161,12 +170,35 @@ export function buildSearchIndex(src: SearchSources): SearchEntry[] {
   }
   for (const a of src.academic?.assessments ?? []) {
     if (a.dropped) continue;
+    // Enough context to tell "Exam 1" in two courses (or a written exam
+    // from the next one) apart without opening either.
+    const life = a as LifecycleInput;
+    const p = phase(life, now);
+    const exam = isExam(a.title);
+    const status =
+      p === "today" || p === "upcoming"
+        ? countdown(life, now)
+        : p === "written"
+          ? typeof a.earned_score === "number"
+            ? "Written · graded"
+            : "Written · grade pending"
+          : p === "done"
+            ? typeof a.earned_score === "number"
+              ? "Graded"
+              : "Handed in"
+            : p === "overdue"
+              ? "Overdue"
+              : "No date";
     out.push({
-      kind: "Assessment",
+      kind: exam ? "Exam" : "Assessment",
       title: str(a.title),
-      subtitle: courseCode.get(str(a.course_id)),
+      subtitle: [courseCode.get(str(a.course_id)), status]
+        .filter(Boolean)
+        .join(" · "),
       href: `/areas/academics?course=${str(a.course_id)}&assessment=${str(a.id)}`,
-      keywords: "assignment",
+      keywords: exam
+        ? "exam midterm test final assessment"
+        : "assignment assessment homework",
       canvas: canvasAssignmentUrl(a.canvas_url) ?? undefined,
     });
   }

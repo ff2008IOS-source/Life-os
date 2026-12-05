@@ -47,17 +47,17 @@ describe("notification delivery boundaries", () => {
   });
 });
 
-it("reminds about exams and assignments two days and two hours ahead, never after they're done", () => {
+it("reminds about assignments two days and two hours ahead, never after they're done", () => {
   const exam = {
     id: "a1",
-    title: "Final exam",
+    title: "Problem set 6",
     code: "ECON 115",
     due_at: "2026-12-10T17:00:00Z",
     due_date: null,
   };
   const twoDays = assessmentReminder(exam, new Date("2026-12-08T18:00:00Z"));
   expect(twoDays?.title).toBe("Due in 2 days");
-  expect(twoDays?.body).toBe("ECON 115 · Final exam");
+  expect(twoDays?.body).toBe("ECON 115 · Problem set 6");
   const soon = assessmentReminder(exam, new Date("2026-12-10T15:30:00Z"));
   expect(soon?.title).toBe("Due in under 2 hours");
   expect(soon?.deduplication_key).not.toBe(twoDays?.deduplication_key);
@@ -76,4 +76,44 @@ it("reminds about exams and assignments two days and two hours ahead, never afte
     ),
   ).toBeNull();
   expect(assessmentReminder({ ...exam, dropped: true }, near)).toBeNull();
+});
+
+it("reminds about exams the day before, the day of and two hours ahead, then stops", () => {
+  const timed = {
+    id: "e1",
+    title: "Final exam",
+    code: "ECON 115",
+    due_at: "2026-12-10T17:00:00Z", // 9:00 AM Vancouver
+    due_date: null,
+  };
+  expect(assessmentReminder(timed, new Date("2026-12-08T18:00:00Z"))).toBeNull();
+  expect(
+    assessmentReminder(timed, new Date("2026-12-09T18:00:00Z"))?.title,
+  ).toBe("Exam tomorrow");
+  expect(
+    assessmentReminder(timed, new Date("2026-12-10T15:30:00Z"))?.title,
+  ).toBe("Exam in under 2 hours");
+  expect(assessmentReminder(timed, new Date("2026-12-10T17:30:00Z"))).toBeNull();
+  // Date-only: "today" all day, never a made-up "2 hours", nothing after.
+  const dated = { ...timed, id: "e3", title: "Exam 3", due_at: null, due_date: "2026-12-04" };
+  expect(
+    assessmentReminder(dated, new Date("2026-12-04T17:00:00Z"))?.title,
+  ).toBe("Exam today");
+  expect(assessmentReminder(dated, new Date("2026-12-05T06:30:00Z"))).toBeNull();
+  expect(assessmentReminder(dated, new Date("2026-12-05T09:00:00Z"))).toBeNull();
+  expect(
+    assessmentReminder(
+      { ...dated, owner_completed_at: "2026-12-04T20:00:00Z" },
+      new Date("2026-12-04T21:00:00Z"),
+    ),
+  ).toBeNull();
+  // Rescheduled: a fresh reminder for the new date.
+  const a = assessmentReminder(dated, new Date("2026-12-03T17:00:00Z"));
+  const b = assessmentReminder(
+    { ...dated, due_date: "2026-12-05" },
+    new Date("2026-12-04T17:00:00Z"),
+  );
+  expect(a?.title).toBe("Exam tomorrow");
+  expect(b?.title).toBe("Exam tomorrow");
+  expect(a?.deduplication_key).not.toBe(b?.deduplication_key);
 });

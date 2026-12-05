@@ -1,3 +1,4 @@
+import { isAhead, isExam } from "./assessment-lifecycle";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { isClash } from "./overlaps";
 import type { Goal, Milestone, Task } from "./schemas";
@@ -44,6 +45,10 @@ export type AgendaAssessment = {
   version?: number;
   /** The Canvas page, for assessments synced from Canvas. */
   canvas_url?: string;
+  owner_completed_at?: string | null;
+  /** A date-only exam's times, from a matching calendar event. */
+  starts_at?: string | null;
+  ends_at?: string | null;
 };
 export type AgendaInput = {
   now: Date;
@@ -128,6 +133,12 @@ export type DueEntry = {
   href: string;
   /** Opens in the Canvas app when set. */
   canvas?: string;
+  /** False for a date-only entry: no time is shown for it. */
+  timed: boolean;
+  /** Written in a room (exam, midterm, final), not handed in. */
+  exam: boolean;
+  /** Coursework whose time passed with nothing handed in. */
+  overdue: boolean;
 };
 export type GoalNudge =
   | { kind: "overdue"; goal: Goal; daysLate: number }
@@ -182,9 +193,14 @@ export function relativeDue(
 }
 
 function dueOf(
-  x: { due_at: string | null; due_date: string | null },
+  x: {
+    due_at: string | null;
+    due_date: string | null;
+    starts_at?: string | null;
+  },
   zone: string,
 ) {
+  if (x.starts_at) return { ms: Date.parse(x.starts_at), timed: true };
   if (x.due_at) return { ms: Date.parse(x.due_at), timed: true };
   if (x.due_date)
     return {
@@ -354,6 +370,8 @@ export function buildAgenda(input: AgendaInput) {
   const items: WorkItem[] = [];
   for (const a of input.assessments) {
     if (DONE_STATES.includes(a.submission_state)) continue;
+    // A written exam is never work to do, graded or not.
+    if (isExam(a.title) && !isAhead(a, now, zone)) continue;
     const d = dueOf(a, zone);
     if (!d || d.ms < dayStart - 3 * 86400000 || d.ms >= horizon) continue;
     const task = a.task_id ? taskById.get(a.task_id) : undefined;
@@ -585,9 +603,21 @@ export function buildAgenda(input: AgendaInput) {
   }
   const due: DueEntry[] = input.assessments
     .map((a) => ({ a, d: dueOf(a, zone) }))
-    .filter(({ d }) => d && d.ms >= nowMs - 3600000 && d.ms < horizon)
+    .filter(
+      ({ a, d }) =>
+        d &&
+        d.ms < horizon &&
+        // Exams leave once written. Coursework stays: handed in, still
+        // ahead, or overdue (up to three days, so it isn't silently lost).
+        (isExam(a.title)
+          ? isAhead(a, now, zone)
+          : d.ms >= nowMs ||
+            (!DONE_STATES.includes(a.submission_state) &&
+              d.ms >= dayStart - 3 * 86400000)),
+    )
     .map(({ a, d }) => {
       const done = DONE_STATES.includes(a.submission_state);
+      const exam = isExam(a.title);
       const when = plannedAt.get("a:" + a.id) ?? null;
       return {
         key: a.id,
@@ -604,6 +634,9 @@ export function buildAgenda(input: AgendaInput) {
         plannedAt: when,
         href: `/areas/academics?course=${a.course_id}&assessment=${a.id}`,
         canvas: a.canvas_url,
+        timed: d!.timed,
+        exam,
+        overdue: !done && !exam && d!.ms < nowMs,
       };
     })
     .sort((a, b) => a.due - b.due);

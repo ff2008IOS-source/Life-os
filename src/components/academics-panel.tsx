@@ -1,4 +1,13 @@
 "use client";
+import {
+  daysUntil,
+  isAhead,
+  isExam,
+  isSettled,
+  moment,
+  phase,
+  type LifecycleInput,
+} from "@/lib/assessment-lifecycle";
 import { AssignmentLink, AssignmentRow } from "./canvas-link";
 import Link from "next/link";
 import { orderTerms, visibleCourses } from "@/lib/course-visibility";
@@ -7,7 +16,7 @@ import { SyllabusReference } from "./syllabus-reference";
 import { AssessmentTable } from "./assessment-table";
 import { useCurrentTime } from "./use-current-time";
 import { CanvasMaterials } from "./canvas-materials";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
 import { dueLabel, markPercent } from "@/lib/display";
 import { Mark } from "./mark";
 import { GradePlanner } from "./grade-planner";
@@ -193,25 +202,27 @@ export function AcademicsPanel({
       { inventoryComplete: false, rulesVerified: true },
     ).graded_weight;
   };
-  const nowMs = now.getTime();
-  const dueMs = (a: AcademicRow) =>
-    a.due_at
-      ? Date.parse(String(a.due_at))
-      : a.due_date
-        ? fromZonedTime(
-            String(a.due_date) + "T23:59:00",
-            "America/Vancouver",
-          ).getTime()
-        : null;
+  // One lifecycle for every screen (see assessment-lifecycle.ts): exams
+  // leave "Coming up" once written; coursework past due stays, as overdue.
+  const dueMs = (a: AcademicRow) => moment(a as LifecycleInput)?.at ?? null;
   const open = (a: AcademicRow) =>
-    !a.dropped &&
-    !["submitted", "returned", "excused", "graded"].includes(
-      String(a.submission_state),
-    ) &&
-    typeof a.earned_score !== "number";
+    !a.dropped && !isSettled(a as LifecycleInput);
+  const phaseOf = (a: AcademicRow) => phase(a as LifecycleInput, now);
   const upcoming = assessments
-    .filter((a) => open(a) && (dueMs(a) ?? -1) >= nowMs - 3600000)
+    .filter((a) => !a.dropped && isAhead(a as LifecycleInput, now))
     .sort((a, b) => dueMs(a)! - dueMs(b)!);
+  const overdue = assessments
+    .filter((a) => !a.dropped && phaseOf(a) === "overdue")
+    .sort((a, b) => dueMs(b)! - dueMs(a)!);
+  // Written, no mark yet: kept in view until the grade arrives.
+  const pending = assessments
+    .filter(
+      (a) =>
+        !a.dropped &&
+        phaseOf(a) === "written" &&
+        typeof a.earned_score !== "number",
+    )
+    .sort((a, b) => (dueMs(b) ?? 0) - (dueMs(a) ?? 0));
   const undated = assessments.filter((a) => open(a) && dueMs(a) === null);
   const graded = assessments
     .filter((a) => pctOf(a) !== null)
@@ -529,9 +540,9 @@ export function AcademicsPanel({
                     <span>Next due</span>
                     {upcoming[0] && dueMs(upcoming[0]) !== null && (
                       <CountdownRing
-                        days={Math.ceil(
-                          (dueMs(upcoming[0])! - nowMs) / 86400000,
-                        )}
+                        days={
+                          daysUntil(upcoming[0] as LifecycleInput, now) ?? 0
+                        }
                       />
                     )}
                     <strong className="course-next">
@@ -788,6 +799,25 @@ export function AcademicsPanel({
                   <div className="course-section-head">
                     <h3>Coming up</h3>
                   </div>
+                  {overdue.slice(0, 3).map((a) => (
+                    <AssignmentRow
+                      className="academic-record-row is-overdue"
+                      key={a.id}
+                      assessment={a}
+                      onClick={() =>
+                        setEdit({ kind: "assessments", record: a })
+                      }
+                    >
+                      <strong>{String(a.title)}</strong>
+                      <span className="course-when">
+                        Overdue ·{" "}
+                        {dueLabel({
+                          due_at: a.due_at as string | null,
+                          due_date: a.due_date as string | null,
+                        })}
+                      </span>
+                    </AssignmentRow>
+                  ))}
                   {upcoming.slice(0, 5).map((a) => (
                     <AssignmentRow
                       className="academic-record-row"
@@ -819,16 +849,16 @@ export function AcademicsPanel({
                       <span className="course-when">No due date</span>
                     </AssignmentRow>
                   ))}
-                  {!upcoming.length && !undated.length && (
+                  {!upcoming.length && !undated.length && !overdue.length && (
                     <p className="course-empty">
                       {assessments.length
-                        ? "Nothing due."
+                        ? "Nothing coming up in this course."
                         : "Assessments appear here after a Canvas sync."}
                     </p>
                   )}
                 </section>
 
-                {graded.length > 0 && (
+                {(graded.length > 0 || pending.length > 0) && (
                   <section
                     className="course-section"
                     aria-label="Recent results"
@@ -839,6 +869,22 @@ export function AcademicsPanel({
                         All grades
                       </button>
                     </div>
+                    {pending.map((a) => (
+                      <AssignmentRow
+                        className="academic-record-row"
+                        key={a.id}
+                        assessment={a}
+                        onClick={() =>
+                          setEdit({ kind: "assessments", record: a })
+                        }
+                      >
+                        <strong>{String(a.title)}</strong>
+                        <span className="course-when">
+                          {isExam(a.title) ? "Written" : "Handed in"} · grade
+                          pending
+                        </span>
+                      </AssignmentRow>
+                    ))}
                     {graded.slice(0, 5).map((a) => (
                       <AssignmentRow
                         className="academic-record-row"

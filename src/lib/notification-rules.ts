@@ -1,3 +1,4 @@
+import { daysUntil, isAhead, isExam, moment } from "./assessment-lifecycle";
 import { formatInTimeZone } from "date-fns-tz";
 import { deadlineInstant, TIMEZONE } from "./dates";
 export const NOTIFICATION_CATEGORIES = [
@@ -66,12 +67,45 @@ export function assessmentReminder(
     ["submitted", "returned", "excused"].includes(a.submission_state ?? "")
   )
     return null;
+  const name = a.code ? `${a.code} · ${a.title}` : a.title;
+  // Exams are written, not handed in: no "due" reminders, and nothing once
+  // the exam is over. A date-only exam never gets an invented "2 hours" one.
+  if (isExam(a.title)) {
+    if (!isAhead(a, now)) return null;
+    const m = moment(a)!;
+    const days = daysUntil(a, now)!;
+    const minutes = (m.at - now.getTime()) / 60000;
+    const window =
+      m.timed && minutes > 0 && minutes <= 120
+        ? "exam_two_hours"
+        : // Date-only: the time isn't known, so only a morning nudge;
+          // later in the day it may well be written already.
+          days === 0 &&
+            (m.timed ||
+              Number(formatInTimeZone(now, TIMEZONE, "H")) < 12)
+          ? "exam_today"
+          : days === 1
+            ? "exam_tomorrow"
+            : null;
+    if (!window) return null;
+    return {
+      category: "deadlines" as const,
+      title:
+        window === "exam_two_hours"
+          ? "Exam in under 2 hours"
+          : window === "exam_today"
+            ? "Exam today"
+            : "Exam tomorrow",
+      body: name,
+      // Keyed to the date, so a rescheduled exam gets fresh reminders.
+      deduplication_key: `assessment:${a.id}:${m.day}:${m.at}:${window}`,
+    };
+  }
   const due = deadlineInstant(a);
   if (!due) return null;
   const minutes = (due.getTime() - now.getTime()) / 60000;
   if (minutes < 0 || minutes > 2880) return null;
   const window = minutes <= 120 ? "two_hours" : "two_days";
-  const name = a.code ? `${a.code} · ${a.title}` : a.title;
   return {
     category: "deadlines" as const,
     title: window === "two_hours" ? "Due in under 2 hours" : "Due in 2 days",

@@ -23,7 +23,7 @@ const index = buildSearchIndex({
 it("finds assessments and links straight to them", () => {
   const r = searchEntries(index, "Exam");
   expect(r[0]).toMatchObject({
-    kind: "Assessment",
+    kind: "Exam",
     title: "Exam 1",
     href: "/areas/academics?course=c1&assessment=a1",
   });
@@ -58,4 +58,30 @@ it("covers pages, settings, tasks, projects and goals", () => {
   expect(searchEntries(index, "excel")[0].href).toBe("/goals#goal-g1");
   expect(searchEntries(index, "deleted")).toEqual([]);
   expect(searchEntries(index, "  ")).toEqual([]);
+});
+
+it("says where each exam stands, so similar results can be told apart", () => {
+  const now = new Date("2026-12-05T17:00:00Z");
+  const idx = buildSearchIndex(
+    {
+      tasks: [],
+      projects: [],
+      goals: [],
+      academic: {
+        courses: [{ id: "c1", code: "ECON 115", title: "Economics" }],
+        assessments: [
+          { id: "a", course_id: "c1", title: "Exam 3", due_date: "2026-12-04" },
+          { id: "b", course_id: "c1", title: "Final exam", due_date: "2026-12-14" },
+          { id: "c", course_id: "c1", title: "Exam 1", due_date: "2026-10-09", earned_score: 88 },
+        ],
+        study_topics: [],
+      },
+    },
+    now,
+  );
+  const sub = (t: string) => idx.find((e) => e.title === t)?.subtitle;
+  expect(sub("Exam 3")).toBe("ECON 115 · Written · grade pending");
+  expect(sub("Final exam")).toBe("ECON 115 · In 9 days");
+  expect(sub("Exam 1")).toBe("ECON 115 · Written · graded");
+  expect(searchEntries(idx, "econ midterm").length).toBe(3);
 });

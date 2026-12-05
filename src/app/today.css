@@ -2699,3 +2699,22 @@ html:not([data-diagnostics]) .tech-detail {
   background: transparent;
   color: var(--text);
 }
+
+/* An exam on its day: the row, then "Mark written". */
+.td-due-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.td-due-row > a {
+  flex: 1;
+  min-width: 0;
+}
+.td-conflict {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--warning, #b45309);
+  background: var(--surface-2, transparent);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}

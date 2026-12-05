@@ -26,6 +26,16 @@ import {
   X,
 } from "lucide-react";
 import { buildAgenda, type Agenda, type WorkItem } from "@/lib/today-agenda";
+import {
+  countdown,
+  dateConflict,
+  daysUntil,
+  isAhead,
+  moment,
+  nextExam,
+  phase,
+  withCalendarTimes,
+} from "@/lib/assessment-lifecycle";
 import { realWorkspace } from "@/lib/real-workspace";
 import { announceChange } from "@/lib/workspace-change";
 import type { Idea } from "@/lib/life-ideas";
@@ -95,6 +105,12 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
     useAcceptedOverlaps();
   const leaving = useLeaving();
 
+  // Date-only exams take their time from a matching calendar event, so they
+  // roll over the moment they end instead of at midnight.
+  const examRows = useMemo(
+    () => (b ? withCalendarTimes(b.assessments, b.planning.events, zone) : []),
+    [b, zone],
+  );
   const agenda: Agenda | null = useMemo(() => {
     if (!b) return null;
     return buildAgenda({
@@ -103,7 +119,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       events: b.planning.events,
       blocks: b.planning.blocks,
       calendars: b.planning.calendars,
-      assessments: b.assessments,
+      assessments: examRows,
       tasks: data.tasks,
       goals: data.goals,
       goalTasks: data.goalTasks,
@@ -119,6 +135,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
     });
   }, [
     b,
+    examRows,
     now,
     zone,
     acceptedOverlaps,
@@ -272,7 +289,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
 
   /** Coursework with nothing to hand in on Canvas (research participation,
    *  readings): you say it's done, and it stays done until you undo it. */
-  async function markAssessmentDone(id: string) {
+  async function markAssessmentDone(id: string, message = "Marked done") {
     setBusy("done:" + id);
     const set = (done: boolean) =>
       request("/api/v1/academics/complete", {
@@ -283,7 +300,7 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
       await set(true);
       await briefing.reload();
       announceChange(["academics"]);
-      notify("Marked done", async () => {
+      notify(message, async () => {
         await set(false);
         await briefing.reload();
         announceChange(["academics"]);
@@ -453,37 +470,47 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
         title: a.title,
         label: a.course,
         canvas: (a as { canvas_url?: string }).canvas_url,
-        due: a.due_at
-          ? Date.parse(a.due_at)
-          : Date.parse(a.due_date + "T20:00:00Z"),
+        due: moment(a, zone)!.at,
       })),
     weekDays[0],
     zone,
   );
   const busiest = Math.max(240, ...skyline.map((d) => d.busyMinutes));
   const freeToday = agenda.gaps.reduce((n, g) => n + g.minutes, 0);
-  const nextExam =
-    agenda.due.find(
-      (d) =>
-        d.status !== "done" && /exam|midterm|test|final|quiz/i.test(d.title),
-    ) ??
-    b.assessments
-      .filter(
-        (a) =>
-          /exam|midterm|test|final/i.test(a.title) &&
-          a.earned_score === null &&
-          (a.due_at || a.due_date),
-      )
-      .map((a) => ({
-        title: a.title,
-        label: a.course,
-        canvas: (a as { canvas_url?: string }).canvas_url,
-        due: a.due_at
-          ? Date.parse(a.due_at)
-          : Date.parse(a.due_date + "T20:00:00Z"),
-      }))
-      .filter((a) => a.due >= now.getTime())
-      .sort((x, y) => x.due - y.due)[0];
+  // The next exam still ahead (Canvas first, calendar times for date-only
+  // entries); a written exam leaves at once, graded or not.
+  const examRow = nextExam(examRows, now, zone);
+  // Same exam, different day in the calendar: say so, with both sources,
+  // instead of quietly trusting one.
+  const conflicts = b
+    ? b.assessments
+        .filter((a) => isAhead(a, now, zone))
+        .map((a) => ({
+          a,
+          c: dateConflict(
+            a,
+            b.planning.events,
+            String((a as { source_key?: unknown }).source_key ?? "").startsWith(
+              "canvas:",
+            )
+              ? "Canvas"
+              : "School",
+            zone,
+          ),
+        }))
+        .filter((x) => x.c)
+    : [];
+  const nextExamCard = examRow
+    ? {
+        id: examRow.id,
+        title: examRow.title,
+        label: examRow.course,
+        canvas: (examRow as { canvas_url?: string }).canvas_url,
+        days: daysUntil(examRow, now, zone)!,
+        when: countdown(examRow, now, zone)!,
+        today: phase(examRow, now, zone) === "today",
+      }
+    : null;
 
   // Do this next
   const session = focus?.session ?? null;
@@ -673,24 +700,21 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               </span>
             </div>
           )}
-          {nextExam &&
+          {nextExamCard &&
             (() => {
               const body = (
                 <>
-                  <b>
-                    {Math.max(
-                      0,
-                      Math.ceil((nextExam.due - now.getTime()) / 86400000),
-                    )}
-                  </b>
+                  <b>{nextExamCard.days <= 0 ? "Today" : nextExamCard.days}</b>
                   <span>
-                    days until {nextExam.label} {nextExam.title}
+                    {nextExamCard.days <= 0
+                      ? `${nextExamCard.label} ${nextExamCard.title}${nextExamCard.when !== "Today" ? " · " + nextExamCard.when.replace("Today, ", "") : ""}`
+                      : `day${nextExamCard.days === 1 ? "" : "s"} until ${nextExamCard.label} ${nextExamCard.title}`}
                   </span>
                 </>
               );
               // An exam synced from Canvas opens in the Canvas app.
-              return nextExam.canvas ? (
-                <CanvasLink href={nextExam.canvas} className="area-school">
+              return nextExamCard.canvas ? (
+                <CanvasLink href={nextExamCard.canvas} className="area-school">
                   {body}
                 </CanvasLink>
               ) : (
@@ -1273,7 +1297,20 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
               <p className="td-muted">
                 Deadlines couldn’t load. Pull to refresh in a moment.
               </p>
-            ) : agenda.due.length === 0 ? (
+            ) : null}
+            {conflicts.map(({ a, c }) => (
+              <p key={a.id} className="td-conflict" role="note">
+                <strong>
+                  {a.course} {a.title}
+                </strong>
+                : {c!.record.source} says{" "}
+                {fmt(Date.parse(c!.record.day + "T12:00:00Z"), "EEE MMM d")},
+                Google Calendar says{" "}
+                {fmt(Date.parse(c!.calendar.day + "T12:00:00Z"), "EEE MMM d")}.
+                Check which is right.
+              </p>
+            ))}
+            {b.source_errors.includes("academics") ? null : agenda.due.length === 0 ? (
               <p className="td-muted">Nothing due in the next seven days.</p>
             ) : (
               <>
@@ -1290,28 +1327,35 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                               className={`td-badge ${d.urgent ? "td-badge-hot" : ""}`}
                             >
                               <b>{dayBadge(d.due, now)}</b>
-                              <small>
-                                {fmt(d.due, "h:mma")
-                                  .replace(":00", "")
-                                  .toLowerCase()}
-                              </small>
+                              {/* Date-only entries have no time to show. */}
+                              {d.timed && (
+                                <small>
+                                  {fmt(d.due, "h:mma")
+                                    .replace(":00", "")
+                                    .toLowerCase()}
+                                </small>
+                              )}
                             </span>
                             <span className="td-due-text">
                               <strong>{d.title}</strong>
                               <span>
                                 {d.label} ·{" "}
-                                {d.status === "done"
-                                  ? "handed in"
-                                  : d.status === "planned"
-                                    ? `planned ${fmt(d.plannedAt!)} today`
-                                    : "not planned yet"}
+                                {d.exam
+                                  ? "exam"
+                                  : d.status === "done"
+                                    ? "handed in"
+                                    : d.overdue
+                                      ? "overdue, not handed in"
+                                      : d.status === "planned"
+                                        ? `planned ${fmt(d.plannedAt!)} today`
+                                        : "not planned yet"}
                               </span>
                             </span>
                           </>
                         );
                         const cls = d.status === "done" ? "td-done" : undefined;
                         // Synced from Canvas: straight to the Canvas app.
-                        return d.canvas ? (
+                        const link = d.canvas ? (
                           <CanvasLink href={d.canvas} className={cls}>
                             {body}
                           </CanvasLink>
@@ -1319,6 +1363,25 @@ export function TodayView({ briefing }: { briefing: BriefingController }) {
                           <Link href={d.href} className={cls}>
                             {body}
                           </Link>
+                        );
+                        // On exam day: one tap tells Life OS it's written, so
+                        // countdowns, reminders and study defaults move on.
+                        return d.exam && dayBadge(d.due, now) === "TODAY" ? (
+                          <div className="td-due-row">
+                            {link}
+                            <button
+                              type="button"
+                              className="td-btn td-btn-outline td-btn-sm"
+                              disabled={busy === "done:" + d.key}
+                              onClick={() =>
+                                void markAssessmentDone(d.key, "Marked written")
+                              }
+                            >
+                              Mark written
+                            </button>
+                          </div>
+                        ) : (
+                          link
                         );
                       })()}
                     </li>

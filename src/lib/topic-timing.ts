@@ -1,3 +1,9 @@
+import {
+  hasPassed,
+  isSettled,
+  moment,
+  type LifecycleInput,
+} from "./assessment-lifecycle";
 /**
  * Study topics follow the exam calendar. A topic whose exam has already been
  * written is set aside; it comes back only when that course's next exam is
@@ -42,12 +48,9 @@ const EXAM_NUMBER =
   /\b(?:exam|midterm|mid-term|mid|mt|knowledge\s+test|test)\s*#?\s*(\d{1,2})\b/i;
 const UNIT = /\b(chapter|ch\.?|unit|module|week)\s*(\d{1,2})\b/i;
 
+// Vancouver dates with daylight saving, as everywhere else.
 const dueOf = (a: { due_at: string | null; due_date: string | null }) =>
-  a.due_at
-    ? Date.parse(a.due_at)
-    : a.due_date
-      ? Date.parse(a.due_date + "T23:59:00-08:00")
-      : null;
+  moment(a)?.at ?? null;
 
 /** The exams of each course, from assessments and exam entries on the calendar. */
 export function courseExams(
@@ -82,7 +85,16 @@ export function courseExams(
     }
     out.push({ course_id, title, number, final, when, written });
   };
-  for (const a of assessments) add(a.course_id, a.title, dueOf(a), a.graded);
+  for (const a of assessments)
+    add(
+      a.course_id,
+      a.title,
+      dueOf(a),
+      // A written exam (marked, or its day has passed) counts as tested.
+      a.graded ||
+        isSettled(a as LifecycleInput) ||
+        hasPassed(a, new Date(now)),
+    );
   for (const e of events) add(e.course_id, e.title, e.start, false);
   return out;
 }
